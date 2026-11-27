@@ -1,0 +1,545 @@
+# Blender Local Render Farm — Blueprint
+
+> Working name: **BlendFarm**
+> Status: design blueprint, v0.1 (2026-11-27)
+
+## 0. Decisions at a glance
+
+| Topic | Decision |
+|---|---|
+| Hardware | Several machines on one LAN, mixed OS (Windows, Linux, macOS) |
+| Foundation | Custom build (not Flamenco) |
+| Language | Python 3.12+ for coordinator, workers, MCP server, CLI |
+| Users / security | Single user on a trusted LAN, one shared token |
+| Main UI | Web dashboard served by the coordinator |
+| Extra UIs | Blender add-on submitter, MCP server for AI agents |
+| File transfer | Coordinator serves files over HTTP (no shared drive needed) |
+| Engines | Cycles and EEVEE |
+| Splitting | Frame chunks (animations) and tile splitting (stills) |
+| Auto-download | Workers fetch the exact Blender version each job needs |
+| Notifications | Browser notifications plus outgoing webhooks |
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+1. Upload a `.blend` file, or a `.zip` of a project folder, from a browser, from Blender, or through an AI agent.
+2. Render it across every available LAN machine, whatever its OS.
+3. Workers download and cache the right Blender version on their own. No manual installs.
+4. Split animations into frame chunks and stills into tiles, then put the results back together.
+5. Download results as single frames, a zip, or a stitched still.
+6. An AI agent such as Claude can do everything a user can through an MCP server: submit, watch, cancel, retry, read logs, download.
+7. Get notified when a job finishes or fails.
+
+### Non-goals for v1
+- Multiple users, permissions, or exposure to the internet.
+- Cloud or remote workers outside the LAN.
+- Automatic repacking of missing external assets. The farm detects and reports missing files; packing happens at submit time (section 9).
+- Video encoding beyond an optional "frames → MP4" post-process via ffmpeg (phase 5).
+
+---
+
+## 2. Architecture
+
+```
+            ┌──────────────────────── Coordinator (one machine) ─────────────────────────┐
+ Browser ──►│  Web dashboard (HTMX)   ─┐                                                 │
+ Blender ──►│  REST API (FastAPI)  ◄───┼── Scheduler ── SQLite (jobs/tasks/workers)      │
+ add-on     │  SSE event stream        │        │                                        │
+            │  File store (/projects, /results, /blender-cache index)                    │
+            │  Notifier (webhooks)     │   Stitcher / post-processor                     │
+            └──────────▲───────────────┴────────────────────────────────────────────────┘
+                       │ HTTP (pull model, token auth, mDNS discovery)
+     ┌─────────────────┼───────────────────┬───────────────────────┐
+     ▼                 ▼                   ▼                       ▼
+ Worker (Win)      Worker (Linux)      Worker (macOS)        MCP server (stdio or HTTP)
+ ├ Blender mgr     ├ Blender mgr       ├ Blender mgr         thin client of the REST API,
+ ├ task runner     ├ task runner       ├ task runner         used by Claude and other agents
+ └ local cache     └ local cache       └ local cache
+```
+
+### Core principles
+- **Workers pull work.** They ask the coordinator for a task, so they need no open ports, firewall changes are minimal, and workers can join or leave at any time.
+- **Leases, not locks.** A task handed to a worker has a lease that the worker renews with heartbeats. If the lease expires, the task goes back in the queue.
+- **The coordinator is the only source of truth.** Workers keep no state that matters. Their caches can be deleted at any time.
+- **One REST API for every client.** The dashboard, the add-on, the CLI and the MCP server all call the same endpoints, so AI access never lags behind the UI.
+- **Paths never cross machines.** Each worker extracts a project into its own cache, so Windows `C:\` versus `/home/...` paths do not matter. Projects must use relative paths (`//textures/wood.png`).
+
+---
+
+## 3. Components
+
+### 3.1 Coordinator (`blendfarm-coordinator`)
+- **FastAPI + Uvicorn** for the API, the dashboard and the SSE stream.
+- **SQLite in WAL mode** through SQLModel. Plenty for one user.
+- **File store** on local disk (layout in section 8.3).
+- **Scheduler**: an in-process asyncio loop that expires leases, retries tasks, and queues the merge or zip step when a job's tasks are done.
+- **Inspector**: runs a short Blender process in background mode (`blender -b file.blend --python inspect.py`) to read scene settings, frame range, engine, resolution, missing files and add-ons used.
+- **Stitcher**: puts tiles back together (section 7).
+- **Notifier**: sends webhooks and pushes events to the browser.
+- **mDNS advertiser**: announces `_blendfarm._tcp.local` through `zeroconf` so workers find it without configuration.
+
+### 3.2 Worker agent (`blendfarm-worker`)
+- One Python process per machine. Optionally one per GPU (`--device CUDA:0`).
+- On start it finds the coordinator (mDNS, or `--coordinator http://host:8420`), registers, and sends its capabilities: OS, CPU architecture, CPU and RAM, GPUs and backends (CUDA, OptiX, HIP, Metal, oneAPI), free disk space, and which Blender versions it has cached.
+- Main loop: `POST /api/workers/{id}/claim` (long-poll, 30 s) → make sure the Blender version is ready → make sure the project is ready (download and extract, cached by hash) → render → upload outputs → report done.
+- Sends a heartbeat every 10 s with progress (current frame, samples done, memory use).
+- Answers commands carried in the heartbeat response: `cancel`, `drain`, `shutdown`, `purge-cache`.
+- Runs as a service: Windows via Task Scheduler or NSSM, Linux via systemd, macOS via launchd. Section 11 has installers.
+
+### 3.3 Web dashboard
+- Server-rendered **Jinja2 + HTMX + Alpine.js**. No JS build step, and the coordinator ships as one Python package.
+- Pages:
+  - **Upload**: drag and drop `.blend` or `.zip`; chunked, resumable upload; shows inspection results (engine, frames, resolution, missing files) before you submit.
+  - **Job settings**: frame range, chunk size, tile grid, samples override, output format, device preference, priority, Blender version override.
+  - **Jobs**: live list with progress bars (SSE), ETA, and pause, resume, cancel, retry-failed, delete.
+  - **Job detail**: task grid with a colour per frame or tile, thumbnail previews, per-task logs, a "download" menu.
+  - **Workers**: online status, hardware, current task, cached Blender versions, enable/disable/drain.
+  - **Blender versions**: cached versions per worker, pre-fetch a version to all workers, purge.
+  - **Settings**: token, webhooks, storage limits, retention.
+- Browser notifications (the Web Notifications API) when a job finishes or fails while the tab is open.
+
+### 3.4 MCP server (`blendfarm-mcp`)
+- Built with the official Python MCP SDK (`FastMCP`).
+- **A thin client of the REST API.** It can run on the user's own PC (stdio, started by Claude Desktop or Claude Code) or next to the coordinator (streamable HTTP).
+- Settings: `BLENDFARM_URL`, `BLENDFARM_TOKEN`.
+- Tools, resources and prompts are in section 10.
+
+### 3.5 Blender add-on (`blendfarm_submitter`)
+- A panel under Render Properties → "BlendFarm", plus a menu entry under `File → Submit to BlendFarm`.
+- Add-on preferences: coordinator URL (with a "discover" button), token.
+- Submit flow:
+  1. Save, or warn about unsaved changes.
+  2. Pack: either **"Pack into .blend"** (`bpy.ops.file.pack_all()` on a temporary copy) or **"Zip project folder"**, which collects the files the project depends on through `bpy.utils.blend_paths()` and zips them with relative paths. *(Phase 6: use Blender Asset Tracer for full dependency rewriting.)*
+  3. Upload with `urllib` (standard library only, so the add-on needs no extra Python packages), then submit using the scene's current settings, overridable in the panel.
+  4. Show job progress in the panel by polling every 5 s while it is visible. "Open in dashboard" and "Download results to…" buttons.
+- Packaged as a Blender **extension** (`blender_manifest.toml`) for Blender 4.2 and later.
+
+### 3.6 CLI (`blendfarm`)
+- `blendfarm submit scene.blend --frames 1-250 --chunk 10`
+- `blendfarm status [job]`, `blendfarm logs <task>`, `blendfarm download <job> -o ./out`, `blendfarm workers`
+- Uses the same client library as the MCP server (`blendfarm.client`).
+
+---
+
+## 4. Job lifecycle
+
+```
+UPLOADING → INSPECTING → READY (waiting for submit) → QUEUED → RUNNING → MERGING → DONE
+                   │                                     │         │
+                   └──► INVALID (cannot open file)       │         └──► FAILED (tasks used up retries)
+                                                         └──► PAUSED / CANCELLED
+```
+
+1. **Upload**: the client sends the file in chunks (`POST /api/uploads`, then `PUT /api/uploads/{id}/chunks/{n}`, then `POST /api/uploads/{id}/complete`). The coordinator checks the SHA256, stores the file under `projects/{sha256}/`, and extracts zips safely (rejects absolute paths and `..` in paths).
+2. **Read the version**: parse the `.blend` header to get the Blender version (section 5.1). For a zip, the user picks the main `.blend`, or the coordinator picks it if there is only one.
+3. **Inspect**: a worker, or the coordinator if Blender is cached there, opens the file in background mode with `inspect.py` and returns JSON: scenes, active camera, engine, frame range, fps, resolution and percentage, samples, output format, view layers, missing files, add-ons used, whether it is an animation. This runs as a normal low-cost `inspect` task, so any worker can do it.
+4. **Configure and submit**: the user, add-on or agent confirms or overrides settings. `POST /api/jobs`.
+5. **Split into tasks**:
+   - Animation: frames `[start..end]` in steps, cut into chunks of `chunk_size`. Default chunk size: work out a target of about 5 minutes per task once the first chunk's render time is known (adaptive chunking, phase 4). Until then, 5 frames.
+   - Still with tiles: `rows × cols` tile tasks plus one `merge` task that depends on all of them.
+   - Still with no tiles: one task.
+6. **Dispatch**: the scheduler matches a task to a worker that can run it (section 6).
+7. **Render**: the worker runs Blender (section 6.3) and parses stdout for progress.
+8. **Collect**: the worker uploads each output file as soon as it is written (`PUT /api/tasks/{id}/outputs/{filename}`), so finished frames survive a crash midway through a chunk. When a chunk is retried, frames that already exist are skipped (`render.use_overwrite = False` plus the coordinator's list of received frames).
+9. **Merge / post-process**: stitch tiles, build `frames.zip` on request (streamed, no temporary file), make thumbnails, optional MP4 (phase 5).
+10. **Notify**: send the `job.done` or `job.failed` event to SSE, webhooks and the MCP resource subscription.
+11. **Retention**: delete projects and results after N days, or when storage passes a limit (oldest finished jobs first). Configurable.
+
+---
+
+## 5. Automatic Blender download
+
+### 5.1 Finding the version a project needs
+- Read the first bytes of the `.blend`. If they start with the zstd magic `28 B5 2F FD` (Blender 3.0+) or gzip `1F 8B` (older), decompress just the start of the stream.
+- **Old header (12 bytes)**: `BLENDER` + pointer size (`_` = 32-bit, `-` = 64-bit) + endianness (`v`/`V`) + 3-digit version, for example `BLENDER-v405` → 4.5.
+- **New header (Blender 5.0+)**: `BLENDER` + header size + `-` + format version + `v` + 4-digit version, for example `BLENDER17-01v0500` → 5.0. *Check this against the Blender 5.x source (`BLO_core_blend_header`) when building; write the parser to handle both formats and fail with a clear error.*
+- The header has only **major.minor**. Policy: use the newest patch release in that series (4.5.x → newest 4.5.y). Pin an exact patch with a job-level `blender_version` override, or a farm-wide default in settings (for example "always use 4.5.3 for 4.5 files").
+- The user can always override, for example to render a 4.2 file in 4.5.
+
+### 5.2 Source and manifest
+- Official builds: `https://download.blender.org/release/Blender{major}.{minor}/`
+  - Files: `blender-{ver}-windows-x64.zip`, `blender-{ver}-windows-arm64.zip`, `blender-{ver}-linux-x64.tar.xz`, `blender-{ver}-macos-arm64.dmg`, `blender-{ver}-macos-x64.dmg`
+  - Checksums: `blender-{ver}.sha256` in the same folder.
+- The **coordinator** keeps a version manifest. It scrapes the release directory listing every 24 h and caches the result in SQLite (`blender_versions`: version, os, arch, url, sha256, size). Workers ask the coordinator to resolve a version instead of scraping it themselves, so there is one place to fix if blender.org changes its layout.
+- Only blender.org URLs are allowed (hard-coded host allow-list), and every file is checked against its published SHA256 before it is extracted or run.
+
+### 5.3 Download, cache and install on the worker
+- Cache folder:
+  - Windows: `%LOCALAPPDATA%\BlendFarm\blender\{ver}\`
+  - Linux: `~/.local/share/blendfarm/blender/{ver}/`
+  - macOS: `~/Library/Application Support/BlendFarm/blender/{ver}/`
+- Steps: resolve → download to `*.part`, resuming with HTTP Range → check SHA256 → extract to `{ver}.tmp/` → test run `blender --version` → atomically rename to `{ver}/` → report to the coordinator.
+  - `.zip`: `zipfile`. `.tar.xz`: `tarfile` with the `data` filter.
+  - `.dmg` on macOS: `hdiutil attach -nobrowse -readonly -mountpoint <tmp>`, copy `Blender.app` with `ditto`, `hdiutil detach`, then remove the quarantine flag with `xattr -dr com.apple.quarantine`.
+- **LAN peer cache (phase 4)**: the coordinator can also hold copies of Blender builds (`/api/blender/{ver}/{os}-{arch}`), so 5 workers download one file from the internet and the rest copy it over the LAN. It is still checked against the same SHA256.
+- One download per version at a time (file lock). Several Blender versions live side by side. LRU eviction past a disk limit (default 20 GB), never removing a version a running task uses.
+- **Pre-fetch**: when a job is queued, the coordinator tells every eligible worker in its next heartbeat to start downloading that version, so tasks are not delayed later.
+
+### 5.4 Add-ons (scope note)
+Automatic add-on install was **not** chosen for v1. The inspector reports the add-ons a project uses, and the dashboard warns when a worker's Blender lacks them. A later extension could install them on each worker from the Blender extensions platform.
+
+---
+
+## 6. Scheduling and rendering
+
+### 6.1 Matching a task to a worker
+A worker can take a task only if all of these hold:
+- Its OS and architecture have a build of the required Blender version.
+- It has the required device: Cycles GPU jobs need a supported GPU backend. EEVEE needs a working GPU context (checked by a probe, see 6.4).
+- It has enough free disk space for the project, the Blender build and the outputs.
+- It is enabled, not draining, and not blocked for this job (blocked after 2 failures on that job).
+
+Priority: job priority (higher first), then job submit time (earlier first), then task index. Prefer workers that already have the project and the Blender version cached (cache-affinity score).
+
+### 6.2 Leases, retries and failure
+- Lease length: 60 s, renewed by each heartbeat. A missed lease → task goes back to `QUEUED`, `attempts += 1`.
+- Default max attempts: 3. After that the task is `FAILED`, and the job is `FAILED` once no queued or running tasks remain (or right away if "fail fast" is on).
+- A Blender exit code other than 0, or a missing output file, counts as a failure. The last 200 log lines are stored for the dashboard and MCP.
+- Cancel: the coordinator sets `cancel` in the next heartbeat response. The worker kills the Blender process tree (`psutil`) and reports `CANCELLED`.
+
+### 6.3 Blender command line
+Frame chunk:
+```
+blender -b <project>/scene.blend -E <CYCLES|BLENDER_EEVEE_NEXT> \
+        --python-exit-code 1 \
+        --python <agent>/scripts/task_setup.py -- --task-json <path> \
+        -o <out>/frame_#### -F <OPEN_EXR|PNG|...> -x 1 \
+        -s <start> -e <end> -a
+```
+Note: Blender reads arguments in order. `-o`, `-F`, `-s`, `-e` must come before `-a`, and `-a` comes last. Use the engine name the target version expects (`BLENDER_EEVEE_NEXT` in 4.2–4.x; check against 5.x).
+
+`task_setup.py` runs inside Blender before rendering and applies:
+- Device: sets `cycles` add-on preferences `compute_device_type` (OPTIX, CUDA, HIP, METAL, ONEAPI) from the worker's capabilities, turns on the assigned device or devices, `scene.cycles.device = 'GPU'`. CPU fallback if none.
+- Overrides from the job: samples, resolution percentage, output format, view layers, `use_overwrite = False`, `use_placeholder = False`.
+- For tiles: the border settings in section 7.
+- Turns off "Lock Interface" and any settings that do not apply in background mode.
+
+### 6.4 Engine notes
+- **Cycles**: renders headless the same way on every OS. Best choice for tiles.
+- **EEVEE**: needs a GPU context.
+  - Windows and macOS: works in background mode with normal GPU drivers.
+  - Linux: works headless when the Blender build and drivers support EGL. If not, fall back to running Blender under `xvfb-run` (the worker detects this).
+  - On startup, each worker runs a **capability probe**: a 16×16 test render with Cycles CPU, Cycles GPU and EEVEE. It records which ones work, and the scheduler uses the result.
+- EEVEE stills are **never split into tiles**, because screen-space effects (bloom, SSR, ambient occlusion, depth of field) leave visible seams. Render them whole.
+
+### 6.5 Progress parsing
+Read Blender's stdout line by line:
+- `Fra:12 Mem:...` → current frame
+- `Sample 64/256` (Cycles) → per-frame percentage
+- `Saved: '<path>'` → frame finished → upload it right away
+- `Error:` / Python traceback → keep for the failure report
+
+---
+
+## 7. Tile splitting and stitching (Cycles stills)
+
+### 7.1 Splitting
+- The user picks a grid (`2×2`, `3×3`, `4×4`, …) or "auto" (one tile per eligible worker, rounded to a grid).
+- Each tile task sets:
+  ```python
+  r = scene.render
+  r.use_border = True
+  r.use_crop_to_border = True
+  r.border_min_x, r.border_max_x = x0, x1   # normalized 0..1
+  r.border_min_y, r.border_max_y = y0, y1
+  scene.cycles.seed = job_seed               # same seed for all tiles → consistent noise
+  scene.cycles.use_animated_seed = False
+  ```
+- **Overlap**: each tile is enlarged by a margin (default 16 px, clamped to the image edges) to give the denoiser context. The extra margin is cropped off when stitching.
+- **Denoising**: denoising each tile on its own leaves seams. Default plan:
+  - Tiles render **without** denoising, but write the denoising data passes (Noisy Image, Denoising Albedo, Denoising Normal) to a multilayer EXR.
+  - The `merge` task stitches each pass, then runs **OpenImageDenoise** once on the full image. It does this in a short Blender run with a compositor Denoise node, so it uses Blender's bundled OIDN and needs no extra install.
+  - Option: "denoise per tile (faster, may show seams)".
+
+### 7.2 Stitching
+- The `merge` task runs on a worker (it needs Blender for the denoise step), or on the coordinator if it has Blender cached.
+- Steps: download all tile EXRs → for each tile, crop its margin → paste it at its pixel position in a full-size buffer (pass by pass for multilayer EXRs) → denoise → write the final file in the requested format (EXR, PNG, TIFF) and a JPEG thumbnail.
+- Work out pixel coordinates with the same rounding the tile split used (`floor(x * width)`), and test this with odd resolutions such as 1921×1081.
+- Fallback outside Blender: `OpenImageIO` (pip wheel) for plain stitching without denoising.
+
+---
+
+## 8. Data model, API and storage
+
+### 8.1 Tables (SQLModel)
+```
+workers(id, name, hostname, os, arch, cpu, ram_gb, gpus_json, backends_json,
+        caps_json /* probe results */, blender_versions_json, free_disk_gb,
+        status /* online|offline|busy|draining|disabled */, last_seen, enabled)
+
+projects(id, sha256, filename, kind /* blend|zip */, main_blend, size,
+         blender_version_detected, inspection_json, created_at)
+
+jobs(id, project_id, name, status, priority, engine, blender_version,
+     mode /* animation|still|tiled */, frame_start, frame_end, frame_step,
+     chunk_size, tile_rows, tile_cols, tile_margin_px, overrides_json,
+     output_format, seed, created_at, started_at, finished_at, error)
+
+tasks(id, job_id, kind /* inspect|render|merge|zip|encode */, index,
+      frame_start, frame_end, tile_x, tile_y, depends_on_json,
+      status /* queued|leased|running|done|failed|cancelled */,
+      worker_id, lease_expires_at, attempts, progress, started_at,
+      finished_at, log_tail, error)
+
+outputs(id, job_id, task_id, kind /* frame|tile|final|thumb|zip|video */,
+        frame, path, size, sha256, created_at)
+
+blender_versions(version, os, arch, url, sha256, size, is_lts, fetched_at)
+
+webhooks(id, url, events_json, secret, enabled)
+events(id, ts, type, job_id, task_id, worker_id, payload_json)   -- audit and SSE replay
+```
+
+### 8.2 REST API (prefix `/api`, header `Authorization: Bearer <token>`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/uploads` | Start a chunked upload → `{upload_id, chunk_size}` |
+| PUT | `/uploads/{id}/chunks/{n}` | Upload a chunk |
+| POST | `/uploads/{id}/complete` | Finish, check, extract → `{project_id}`, starts inspection |
+| GET | `/projects/{id}` | Project plus inspection results |
+| GET | `/projects/{id}/download` | Download the original upload |
+| POST | `/jobs` | Create and queue a job from a project and settings |
+| GET | `/jobs` | List jobs (`?status=&limit=`) |
+| GET | `/jobs/{id}` | Job detail plus task summary |
+| POST | `/jobs/{id}/pause` · `/resume` · `/cancel` · `/retry-failed` | Control |
+| DELETE | `/jobs/{id}` | Delete the job and its files |
+| GET | `/jobs/{id}/outputs` | List output files |
+| GET | `/jobs/{id}/outputs/{output_id}` | Download one file |
+| GET | `/jobs/{id}/download.zip` | Streamed zip of all frames or the final image |
+| GET | `/tasks/{id}` · `/tasks/{id}/log` | Task detail and full log |
+| GET | `/workers` · PATCH `/workers/{id}` | List, enable, disable, drain |
+| GET | `/blender/versions` | Known versions (manifest) |
+| POST | `/blender/prefetch` | Tell workers to download a version |
+| GET | `/events` | SSE stream (`job.*`, `task.*`, `worker.*`) |
+| GET/POST | `/webhooks` | Manage webhooks |
+
+Worker-only endpoints (same token, worker ID in the path):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/workers/register` | Register or update capabilities → `{worker_id}` |
+| POST | `/workers/{id}/heartbeat` | Progress plus lease renewal → commands |
+| POST | `/workers/{id}/claim` | Long-poll for the next task |
+| GET | `/projects/{id}/archive` | Download the project for rendering (supports Range) |
+| GET | `/blender/resolve?version=&os=&arch=` | URL, sha256, size |
+| PUT | `/tasks/{id}/outputs/{name}` | Upload an output |
+| POST | `/tasks/{id}/complete` · `/fail` | Finish a task |
+
+OpenAPI docs are generated automatically at `/docs`, which also helps AI agents that use the REST API directly.
+
+### 8.3 Storage layout (coordinator)
+```
+data/
+  blendfarm.db
+  uploads/{upload_id}/            # chunks being uploaded
+  projects/{sha256}/
+    original.(blend|zip)
+    extracted/...                 # for zips
+  results/{job_id}/
+    frames/frame_0001.exr ...
+    tiles/tile_r0_c0.exr ...
+    final/image.exr, image.png
+    thumbs/...
+  blender-cache/                  # optional LAN peer cache (phase 4)
+```
+
+---
+
+## 9. Project packing and the dependency contract
+
+Projects must be **self-contained**: all paths relative, with everything packed into the `.blend` or included in the zip. The farm checks this but does not fix it in v1.
+
+- Inspection lists **missing files** (images, linked libraries, caches, VDBs, fonts, sounds) by resolving every path in `bpy.utils.blend_paths(absolute=True)` against the extracted project.
+- **Absolute paths** (`C:\Users\...`, `/Users/...`) are reported as errors because they will not resolve on other operating systems.
+- Simulation and particle caches: these must be baked and included in the zip. The inspector warns about point caches or sim nodes that are not baked.
+- The dashboard shows a "Project health" card: OK / warnings / blocking errors. Blocking errors stop the submit unless the user forces it.
+- The Blender add-on is the easiest way to produce clean packages (section 3.5).
+
+---
+
+## 10. AI integration (MCP server)
+
+### 10.1 Tools
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `upload_project` | `path` (local file or folder; folders get zipped) | `project_id`, detected version, inspection summary, health warnings |
+| `inspect_project` | `project_id` | Full inspection JSON |
+| `submit_job` | `project_id`, `name?`, `frames?` (e.g. `"1-250"`), `chunk_size?`, `mode?`, `tiles?` (e.g. `"3x3"`), `samples?`, `resolution_pct?`, `output_format?`, `engine?`, `blender_version?`, `priority?` | `job_id`, task count |
+| `render_file` | `path` plus the `submit_job` options | Shortcut: upload + inspect + submit in one call |
+| `list_jobs` | `status?`, `limit?` | Job summaries |
+| `get_job` | `job_id` | Status, progress, ETA, failed tasks with log tails |
+| `wait_for_job` | `job_id`, `timeout_s` (≤ 600) | Returns when done, failed or timed out; progress at the end |
+| `control_job` | `job_id`, `action` (`pause`/`resume`/`cancel`/`retry_failed`) | New status |
+| `get_task_log` | `task_id`, `tail?` | Log text |
+| `list_outputs` | `job_id` | Files with sizes |
+| `download_results` | `job_id`, `dest_dir`, `what?` (`all`/`final`/`frames:10-20`) | Local paths written |
+| `get_preview` | `job_id`, `frame?` | Thumbnail as an MCP image content block, so the agent can see the render |
+| `list_workers` | – | Workers, status, hardware, cached versions |
+| `set_worker` | `worker_id`, `enabled?`, `drain?` | Updated worker |
+| `list_blender_versions` | – | Available and cached versions |
+| `prefetch_blender` | `version` | Started |
+
+`delete_job` is left out on purpose. Deleting stays in the dashboard, so an agent cannot remove results.
+
+### 10.2 Resources
+- `blendfarm://jobs/{id}`: live job state. Clients that support resource subscriptions get update notices from the SSE stream.
+- `blendfarm://workers`: the worker list.
+- `blendfarm://jobs/{id}/log/{task_id}`: task logs.
+
+### 10.3 Prompts
+- `diagnose_failed_job(job_id)`: gathers failed task logs, inspection results and worker capabilities so the model can explain the failure and suggest a fix.
+- `estimate_render(project_id)`: uses past render times per frame on each worker class to estimate total time for given settings.
+
+### 10.4 Setup example (Claude Code / Claude Desktop)
+```json
+{
+  "mcpServers": {
+    "blendfarm": {
+      "command": "uvx",
+      "args": ["blendfarm-mcp"],
+      "env": { "BLENDFARM_URL": "http://farm.local:8420", "BLENDFARM_TOKEN": "..." }
+    }
+  }
+}
+```
+
+### 10.5 Example agent workflows
+- "Render frames 1–120 of `~/proj/shot04.blend` at 50% resolution as a preview, then the full thing if it looks right." → `render_file` → `wait_for_job` → `get_preview` (the agent looks at the image) → `submit_job` at full settings.
+- "Why did last night's job fail?" → `list_jobs(status=failed)` → `diagnose_failed_job`.
+- "Make sure every worker has Blender 4.5 before tomorrow." → `prefetch_blender("4.5")` → `list_workers`.
+
+---
+
+## 11. Notifications
+
+- **Event types**: `job.queued`, `job.started`, `job.done`, `job.failed`, `job.cancelled`, `task.failed`, `worker.online`, `worker.offline`, `blender.download_failed`.
+- **Browser**: the dashboard uses the SSE stream plus the Web Notifications API (asks permission once).
+- **Webhooks**: POST JSON to any URL, with an HMAC-SHA256 signature header (`X-BlendFarm-Signature`). Presets that format the payload:
+  - **ntfy** (self-hostable, push to phone and desktop)
+  - **Discord** / **Slack** incoming webhooks
+  - Generic JSON
+- Each webhook chooses which events it gets. Up to 5 retries with backoff, and the results are kept in `events`.
+- The Blender add-on panel shows finished or failed status. Optionally, a desktop toast is shown from the worker or CLI machine via `plyer` (phase 6).
+
+---
+
+## 12. Networking and security (single user, trusted LAN)
+
+- The coordinator listens on `0.0.0.0:8420` (configurable). Workers and clients find it with mDNS `_blendfarm._tcp.local`, or by URL.
+- **One shared token** is created on first run (`secrets.token_urlsafe(32)`) and printed or shown in the dashboard. Workers, the add-on, the CLI and MCP all send it as a Bearer token. The dashboard logs in with the same token and keeps it in a cookie (HttpOnly, SameSite=Strict).
+- Optional HTTPS with a self-signed certificate (phase 6). By default it is plain HTTP, which is acceptable on a trusted LAN. The dashboard says so.
+- Safety measures even on a trusted LAN:
+  - Safe zip extraction (no absolute paths, no `..`, limit on extracted size, limit on file count).
+  - Blender downloads limited to the blender.org host allow-list and checked with SHA256.
+  - **Python scripts inside `.blend` files are off by default.** Blender runs with `--disable-autoexec` unless the job sets `allow_scripts: true`. Drivers and rigs that need it can turn it on per job.
+  - Upload size limit (default 20 GB).
+- Firewall: only the coordinator needs an inbound port. Workers only make outbound connections.
+
+---
+
+## 13. Repository layout and tech stack
+
+```
+blendfarm/
+  pyproject.toml                  # uv workspace
+  packages/
+    core/                         # shared models, client lib, .blend header parser
+      blendfarm_core/
+        blendheader.py
+        client.py                 # REST client used by CLI, MCP, worker
+        schemas.py                # pydantic models shared by API and clients
+    coordinator/
+      blendfarm_coordinator/
+        app.py                    # FastAPI app factory
+        api/ (uploads.py, jobs.py, workers.py, blender.py, events.py, webhooks.py)
+        scheduler.py
+        splitter.py               # frames → chunks, stills → tiles
+        stitcher.py
+        manifest.py               # blender.org version scraper
+        notifier.py
+        discovery.py              # zeroconf advertiser
+        db.py, models.py
+        web/ (templates/, static/)
+    worker/
+      blendfarm_worker/
+        main.py                   # loop: claim → prepare → run → upload
+        blender_manager.py        # resolve, download, check, extract, LRU
+        project_cache.py
+        runner.py                 # subprocess + stdout parser
+        probe.py                  # capability probe
+        scripts/ (task_setup.py, inspect.py, merge.py)   # run inside Blender
+        service/ (windows.ps1, blendfarm-worker.service, com.blendfarm.worker.plist)
+    mcp/
+      blendfarm_mcp/server.py
+    cli/
+      blendfarm_cli/main.py       # typer
+  addon/
+    blendfarm_submitter/ (__init__.py, blender_manifest.toml, ops.py, panel.py, prefs.py, packer.py)
+  tests/
+    fixtures/ (small .blend files for 3.6, 4.2, 4.5, 5.0; zstd and plain)
+    unit/  integration/  e2e/
+  docs/
+```
+
+| Concern | Choice |
+|---|---|
+| Packaging / envs | `uv` (workspace, `uvx` for MCP and CLI) |
+| Web | FastAPI, Uvicorn, Jinja2, HTMX, Alpine.js, `sse-starlette` |
+| DB | SQLite (WAL) + SQLModel + Alembic |
+| HTTP client | `httpx` (async, HTTP Range, streaming) |
+| Discovery | `zeroconf` |
+| Processes | `psutil` (kill process tree, CPU and RAM info) |
+| GPU detection | Blender's own device list via the probe (most reliable across vendors), `nvidia-smi` as an extra |
+| Compression | `zstandard` (reading `.blend` headers) |
+| Images | Blender itself for merging and denoising. `OpenImageIO` as a fallback. `Pillow` for thumbnails |
+| MCP | `mcp` Python SDK (`FastMCP`) |
+| CLI | `typer` |
+| Tests | `pytest`, `pytest-asyncio`, plus a real-Blender e2e test in CI on Linux |
+
+---
+
+## 14. Build roadmap
+
+| Phase | Scope | Done when |
+|---|---|---|
+| **1. Skeleton** | Monorepo, core schemas, `.blend` header parser (both formats + compression), coordinator with SQLite, token auth, `/workers/register` + heartbeat, a basic worker that registers | Worker shows up as online in `/api/workers` |
+| **2. Single-machine render** | Upload (chunked), Blender manager (resolve → download → check → extract, all 3 OSes), inspect task, frame-chunk splitting, claim and lease, runner with progress parsing, output upload, zip download | Upload a `.blend` → frames rendered by a worker on another OS → download zip |
+| **3. Dashboard + multi-worker** | HTMX dashboard (upload, jobs, detail, workers), SSE, retries, worker blocking, cancel and pause, mDNS, capability probe, EEVEE support, `--disable-autoexec` | 3 mixed-OS workers render one animation together, with live progress in the browser |
+| **4. Tiles + speed** | Tile split, multilayer EXR passes, merge task with OIDN, odd-resolution tests, Blender pre-fetch, LAN peer cache, cache-affinity scheduling, adaptive chunk size | A 4×4 Cycles still renders across workers with no seams |
+| **5. AI + notifications** | MCP server (tools, resources, prompts, `get_preview` image), CLI, webhooks (ntfy, Discord, generic), browser notifications, MP4 post-process | Claude Code can submit, watch, inspect a preview and download a render on its own |
+| **6. Add-on + polish** | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
+
+The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
+
+---
+
+## 15. Testing strategy
+
+- **Unit**: header parser (fixtures for every format and compression), splitter (chunk and tile math, odd resolutions, margins), scheduler matching, lease expiry, zip-extraction safety.
+- **Integration**: coordinator plus a fake worker (no Blender) driving the full API lifecycle; webhook signing; SSE.
+- **E2E**: real Blender on Linux CI. Render a 3-frame Cycles scene at 32×32 and a 2×2 tiled still, then compare the stitched image to a whole render (PSNR above a threshold).
+- **Manual matrix** before each release: Windows NVIDIA, Linux AMD or NVIDIA, macOS Apple Silicon. Cycles GPU, Cycles CPU, EEVEE.
+
+---
+
+## 16. Risks and open questions
+
+| Risk | Mitigation |
+|---|---|
+| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Option to pin a job to one OS or backend. Tiled stills can be limited to one backend |
+| blender.org directory layout or header format changes | One manifest scraper on the coordinator; header parser handles both formats and fails clearly; manual override URL |
+| EEVEE headless on Linux | Capability probe, `xvfb-run` fallback, scheduler skips workers that fail the probe |
+| Large projects (tens of GB) moving over the LAN | Projects cached by hash on workers; Range resume; optional shared drive later |
+| Projects not self-contained | Health check before submit; add-on packer |
+| Add-on-dependent scenes | Inspector warns; automatic add-on install is a later extension |
+| Worker sleep or power-off mid-task | Leases plus per-frame uploads; only the unfinished frames are re-rendered |
+
+**Open questions to settle during build**
+1. Should finished frames also be copied to a folder of your choice on the coordinator (for example a NAS path), in addition to download?
+2. Default output format for animations: EXR (best for compositing) or PNG (smaller, easy to preview)?
+3. Should the dashboard support several scenes or view layers per job, or one scene per job in v1?
+4. Is an MP4 preview of animations wanted in v1 (needs ffmpeg on the coordinator)?

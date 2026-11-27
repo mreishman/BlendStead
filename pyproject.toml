@@ -1,0 +1,27 @@
+[project]
+name = "blendfarm-workspace"
+version = "0.1.0"
+description = "BlendFarm: a local Blender render farm (workspace root)"
+requires-python = ">=3.12"
+dependencies = [
+    "blendfarm-core",
+    "blendfarm-coordinator",
+    "blendfarm-worker",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+blendfarm-core = { workspace = true }
+blendfarm-coordinator = { workspace = true }
+blendfarm-worker = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,77 @@
+"""Coordinator settings, read from arguments and environment variables."""
+
+from __future__ import annotations
+
+import os
+import secrets
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from blendfarm_core import DEFAULT_PORT
+from blendfarm_core.paths import user_data_dir
+
+TOKEN_FILE = "token.txt"
+
+
+@dataclass
+class Settings:
+    data_dir: Path
+    token: str
+    host: str = "0.0.0.0"
+    port: int = DEFAULT_PORT
+    heartbeat_interval_s: int = 10
+    # A worker with no heartbeat for this long is shown as offline.
+    offline_after_s: int = 30
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "blendfarm.db"
+
+    @classmethod
+    def load(
+        cls,
+        data_dir: Path | None = None,
+        host: str | None = None,
+        port: int | None = None,
+    ) -> Settings:
+        data_dir = Path(
+            data_dir or os.environ.get("BLENDFARM_DATA") or user_data_dir() / "coordinator"
+        )
+        data_dir.mkdir(parents=True, exist_ok=True)
+        return cls(
+            data_dir=data_dir,
+            token=load_or_create_token(data_dir),
+            host=host or os.environ.get("BLENDFARM_HOST", "0.0.0.0"),
+            port=int(port or os.environ.get("BLENDFARM_PORT", DEFAULT_PORT)),
+        )
+
+
+def load_or_create_token(data_dir: Path) -> str:
+    """BLENDFARM_TOKEN wins; otherwise read token.txt, creating it on first run."""
+    if env := os.environ.get("BLENDFARM_TOKEN"):
+        return env.strip()
+    path = data_dir / TOKEN_FILE
+    token = secrets.token_urlsafe(32)
+    try:
+        # O_EXCL: if two processes start at once, only one creates the token.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        existing = _read_token(path)
+        if existing:
+            return existing
+        path.write_text(token + "\n", encoding="utf-8")  # empty file: replace it
+        return token
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(token + "\n")
+    return token
+
+
+def _read_token(path: Path) -> str:
+    # The creating process may still be writing; give it a moment.
+    for _ in range(20):
+        token = path.read_text(encoding="utf-8").strip()
+        if token:
+            return token
+        time.sleep(0.05)
+    return ""
