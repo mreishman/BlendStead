@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from sqlmodel import Session, select
 
 from blendfarm_core.schemas import (
     WORKER_ID_PATTERN,
+    ClaimResponse,
     HeartbeatRequest,
     HeartbeatResponse,
     RegisterRequest,
     RegisterResponse,
+    RenderSettings,
+    TaskAssignment,
+    TaskStatus,
     WorkerCapabilities,
     WorkerCommand,
     WorkerCommandRequest,
@@ -26,7 +31,9 @@ from blendfarm_core.schemas import (
 
 from ..auth import require_token
 from ..db import get_session
-from ..models import Worker
+from ..models import Project, Task, Worker
+from ..scheduler import claim_next, fail_task, frames_present
+from ..views import assigned_project, task_info
 
 router = APIRouter(prefix="/api/workers", tags=["workers"], dependencies=[Depends(require_token)])
 
@@ -100,6 +107,11 @@ def register(
         worker.current_task_id = None
         worker.progress = None
         worker.last_seen = now
+        # Whatever it was rendering before the restart will not finish.
+        for task in session.exec(
+            select(Task).where(Task.worker_id == worker_id, Task.status == TaskStatus.RUNNING.value)
+        ):
+            fail_task(session, task, "worker restarted during the task", now)
     session.add(worker)
     session.commit()
     return RegisterResponse(
@@ -130,6 +142,15 @@ def heartbeat(
     commands = [WorkerCommand(c) for c in json.loads(worker.pending_commands_json)]
     if worker.draining and WorkerCommand.DRAIN not in commands:
         commands.append(WorkerCommand.DRAIN)
+    if body.task_id:
+        task = session.get(Task, body.task_id)
+        if task and task.status == TaskStatus.RUNNING.value and task.worker_id == worker.id:
+            task.lease_expires_at = worker.last_seen + request.app.state.settings.lease_s
+            task.progress = body.progress
+            session.add(task)
+        elif WorkerCommand.CANCEL not in commands:
+            # The task was reassigned or finished elsewhere: stop working on it.
+            commands.append(WorkerCommand.CANCEL)
     worker.pending_commands_json = "[]"
     session.add(worker)
     session.commit()
@@ -183,3 +204,39 @@ def queue_command(
     worker.pending_commands_json = json.dumps(pending)
     session.add(worker)
     session.commit()
+
+
+@router.post("/{worker_id}/claim", response_model=ClaimResponse)
+def claim(
+    request: Request,
+    worker_id: WorkerId,
+    wait_s: float = Query(default=25.0, ge=0, le=60),
+) -> ClaimResponse:
+    """Long-poll for the next task this worker can run."""
+    settings = request.app.state.settings
+    deadline = time.monotonic() + min(wait_s, settings.claim_wait_max_s)
+    while True:
+        with Session(request.app.state.engine) as session:
+            worker = _get_or_404(session, worker_id)
+            now = _now(request)
+            worker.last_seen = now
+            session.add(worker)
+            session.commit()
+            task = claim_next(session, worker, now, request.app.state.manifest, settings.lease_s)
+            if task is not None:
+                project = session.get(Project, task.project_id)
+                assert project is not None
+                frames = json.loads(task.frames_json)
+                skip = sorted(frames_present(session, task.job_id, frames)) if task.job_id else []
+                return ClaimResponse(
+                    assignment=TaskAssignment(
+                        task=task_info(task),
+                        project=assigned_project(project),
+                        settings=RenderSettings.model_validate_json(task.settings_json),
+                        skip_frames=skip,
+                        lease_s=settings.lease_s,
+                    )
+                )
+        if time.monotonic() >= deadline:
+            return ClaimResponse()
+        time.sleep(min(1.0, max(0.0, deadline - time.monotonic())))

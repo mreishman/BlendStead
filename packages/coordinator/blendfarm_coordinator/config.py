@@ -23,10 +23,28 @@ class Settings:
     heartbeat_interval_s: int = 10
     # A worker with no heartbeat for this long is shown as offline.
     offline_after_s: int = 30
+    # A task whose lease is not renewed for this long goes back in the queue.
+    lease_s: int = 60
+    claim_wait_max_s: float = 25.0
+    sweep_interval_s: float = 5.0
+    upload_chunk_size: int = 8 * 1024 * 1024
+    max_upload_bytes: int = 20 * 1024**3
 
     @property
     def db_path(self) -> Path:
         return self.data_dir / "blendfarm.db"
+
+    @property
+    def uploads_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
+    @property
+    def projects_dir(self) -> Path:
+        return self.data_dir / "projects"
+
+    @property
+    def results_dir(self) -> Path:
+        return self.data_dir / "results"
 
     @classmethod
     def load(

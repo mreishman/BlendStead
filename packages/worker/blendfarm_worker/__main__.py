@@ -19,6 +19,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--token", help="farm token (or BLENDFARM_TOKEN)")
     parser.add_argument("--name", help="display name (default: hostname)")
     parser.add_argument("--state-dir", type=Path, help="where the worker keeps its id and cache")
+    parser.add_argument(
+        "--blender-dir", type=Path,
+        help="where Blender builds are kept (or BLENDFARM_BLENDER_DIR; default: the BlendFarm data folder)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -28,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     if not args.verbose:
         logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per heartbeat otherwise
-    config = WorkerConfig.load(args.coordinator, args.token, args.name, args.state_dir)
+    config = WorkerConfig.load(args.coordinator, args.token, args.name, args.state_dir, args.blender_dir)
     with FarmClient(config.coordinator_url, config.token) as client:
         agent = WorkerAgent(config, client)
         try:

@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
+from sqlmodel import Session
 
 from blendfarm_core import __version__ as core_version
 
 from . import __version__
-from .api import workers
+from .api import blender, jobs, projects, tasks, uploads, workers
 from .config import Settings
 from .db import make_engine
+from .manifest import BlenderManifest, Fetcher, default_fetch
+from .scheduler import sweep
+
+log = logging.getLogger("blendfarm.coordinator")
 
 
 def create_app(
@@ -20,20 +29,52 @@ def create_app(
     *,
     db_path: str | None = None,
     clock: Callable[[], float] = time.time,
+    fetch: Fetcher = default_fetch,
+    blender_sources: list[str] | None = None,
 ) -> FastAPI:
-    """Build the app. ``db_path=":memory:"`` and a fake ``clock`` are for tests."""
+    """Build the app. ``db_path=":memory:"``, a fake ``clock`` and ``fetch`` are for tests."""
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async def sweeper() -> None:
+            while True:
+                await asyncio.sleep(settings.sweep_interval_s)
+                try:
+                    await run_in_threadpool(sweep_once)
+                except Exception:  # keep sweeping even if one pass fails
+                    log.exception("lease sweep failed")
+
+        task = asyncio.create_task(sweeper())
+        try:
+            yield
+        finally:
+            task.cancel()
+
     app = FastAPI(
         title="BlendFarm Coordinator",
         version=__version__,
         description="Local Blender render farm API.",
+        lifespan=lifespan,
     )
+    for d in (settings.uploads_dir, settings.projects_dir, settings.results_dir):
+        d.mkdir(parents=True, exist_ok=True)
     app.state.settings = settings
     app.state.engine = make_engine(db_path or settings.db_path)
     app.state.clock = clock
+    app.state.manifest = BlenderManifest(
+        app.state.engine, sources=blender_sources, fetch=fetch, clock=clock
+    )
+
+    def sweep_once() -> int:
+        with Session(app.state.engine) as session:
+            return sweep(session, clock())
+
+    app.state.sweep_once = sweep_once
 
     @app.get("/api/health", tags=["general"])
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__, "core_version": core_version}
 
-    app.include_router(workers.router)
+    for module in (workers, uploads, projects, jobs, tasks, blender):
+        app.include_router(module.router)
     return app

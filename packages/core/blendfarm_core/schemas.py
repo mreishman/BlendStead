@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -94,3 +94,222 @@ class WorkerUpdate(BaseModel):
 
 class WorkerCommandRequest(BaseModel):
     command: WorkerCommand
+
+
+# --------------------------------------------------------------------------- uploads
+
+SHA256_PATTERN = r"^[0-9a-fA-F]{64}$"
+VERSION_PATTERN = r"^\d+\.\d+(\.\d+)?$"
+
+
+class UploadCreate(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    size: int = Field(ge=1)
+    sha256: str | None = Field(default=None, pattern=SHA256_PATTERN)
+
+
+class UploadInfo(BaseModel):
+    id: str
+    filename: str
+    size: int
+    chunk_size: int
+    chunk_count: int
+    received: list[int]
+
+
+class UploadComplete(BaseModel):
+    # For zips with several .blend files: which one to render.
+    main_blend: str | None = None
+
+
+# --------------------------------------------------------------------------- projects
+
+
+class ProjectStatus(StrEnum):
+    INSPECTING = "inspecting"
+    READY = "ready"
+    INVALID = "invalid"
+
+
+class Inspection(BaseModel):
+    """What inspect_scene.py reports about the main .blend (extra keys are kept)."""
+
+    model_config = {"extra": "allow"}
+
+    blender_version: str
+    scene: str
+    scenes: list[str] = Field(default_factory=list)
+    engine: str
+    frame_start: int
+    frame_end: int
+    frame_step: int = 1
+    fps: float
+    resolution_x: int
+    resolution_y: int
+    resolution_percentage: int
+    samples: int | None = None
+    output_format: str
+    camera: str | None = None
+    view_layers: list[str] = Field(default_factory=list)
+    missing_files: list[str] = Field(default_factory=list)
+    absolute_paths: list[str] = Field(default_factory=list)
+
+
+class ProjectInfo(BaseModel):
+    id: str
+    sha256: str
+    filename: str
+    kind: Literal["blend", "zip"]
+    main_blend: str
+    size: int
+    blender_series: str  # from the file header, e.g. "4.5"
+    blender_version: str | None  # exact build used to inspect, e.g. "4.5.9"
+    status: ProjectStatus
+    error: str | None = None
+    inspection: Inspection | None = None
+    created_at: datetime
+
+
+# --------------------------------------------------------------------------- jobs and tasks
+
+Engine = Literal["CYCLES", "EEVEE", "WORKBENCH"]
+OutputFormat = Literal["PNG", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "JPEG", "TIFF"]
+
+
+class JobCreate(BaseModel):
+    project_id: str
+    name: str | None = Field(default=None, max_length=200)
+    frame_start: int | None = None  # default: the scene's range
+    frame_end: int | None = None
+    frame_step: int = Field(default=1, ge=1)
+    chunk_size: int = Field(default=5, ge=1, le=10_000)
+    output_format: OutputFormat = "PNG"
+    engine: Engine | None = None  # default: the scene's engine
+    samples: int | None = Field(default=None, ge=1)
+    resolution_pct: int | None = Field(default=None, ge=1, le=1000)
+    blender_version: str | None = Field(default=None, pattern=VERSION_PATTERN)
+    priority: int = 0
+    allow_scripts: bool = False  # run Python embedded in the .blend (drivers, rigs)
+    max_attempts: int = Field(default=3, ge=1, le=10)
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class TaskStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class TaskKind(StrEnum):
+    INSPECT = "inspect"
+    RENDER = "render"
+
+
+class RenderSettings(BaseModel):
+    engine: Engine | None = None
+    output_format: OutputFormat = "PNG"
+    samples: int | None = None
+    resolution_pct: int | None = None
+    allow_scripts: bool = False
+
+
+class JobInfo(BaseModel):
+    id: str
+    project_id: str
+    name: str
+    status: JobStatus
+    priority: int
+    blender_version: str
+    frame_start: int
+    frame_end: int
+    frame_step: int
+    chunk_size: int
+    settings: RenderSettings
+    tasks: dict[str, int]  # count per TaskStatus
+    frames_total: int
+    frames_done: int
+    progress: float
+    error: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class TaskInfo(BaseModel):
+    id: str
+    kind: TaskKind
+    job_id: str | None
+    project_id: str
+    index: int
+    frames: list[int]
+    blender_version: str
+    status: TaskStatus
+    worker_id: str | None
+    attempts: int
+    max_attempts: int
+    progress: float | None
+    error: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class AssignedProject(BaseModel):
+    id: str
+    sha256: str
+    filename: str
+    kind: Literal["blend", "zip"]
+    main_blend: str
+    size: int
+
+
+class TaskAssignment(BaseModel):
+    task: TaskInfo
+    project: AssignedProject
+    settings: RenderSettings
+    skip_frames: list[int] = Field(default_factory=list)  # already on the coordinator
+    lease_s: int
+
+
+class ClaimResponse(BaseModel):
+    assignment: TaskAssignment | None = None
+
+
+class TaskComplete(BaseModel):
+    worker_id: str
+    log_tail: str | None = None
+    inspection: dict[str, Any] | None = None
+
+
+class TaskFail(BaseModel):
+    worker_id: str
+    error: str = Field(max_length=4000)
+    log_tail: str | None = None
+
+
+class OutputInfo(BaseModel):
+    id: str
+    task_id: str
+    frame: int | None
+    filename: str
+    size: int
+    created_at: datetime
+
+
+# --------------------------------------------------------------------------- Blender builds
+
+
+class BlenderBuild(BaseModel):
+    version: str
+    os: OSName
+    arch: ArchName
+    filename: str
+    sha256: str
+    size: int | None = None
+    urls: list[str]  # same file on several sources; try in order

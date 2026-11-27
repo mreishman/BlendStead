@@ -37,9 +37,11 @@ def test_agent_registers_and_persists_id(config, http):
     assert [(w.id, w.name, w.status.value) for w in workers] == [(wid, "agent-box", "online")]
 
 
-def test_agent_reports_cached_blender_versions(config, http):
+def test_agent_reports_installed_blender_versions(config, http):
     (config.blender_dir / "4.5.3").mkdir(parents=True)
+    (config.blender_dir / "4.5.3" / ".blendfarm-ok").write_text("blender.exe")
     (config.blender_dir / "5.0.1.tmp").mkdir()
+    (config.blender_dir / "5.1.0").mkdir()  # no marker: unfinished install
     agent = make_agent(config, http)
     agent.register()
     agent.heartbeat()
@@ -48,18 +50,19 @@ def test_agent_reports_cached_blender_versions(config, http):
 
 
 def test_run_forever_stops_on_shutdown_command(config, http):
-    admin = FarmClient("http://testserver", TOKEN, http=http)
-    sleeps = []
+    import threading
 
-    def sleep(seconds):
-        sleeps.append(seconds)
-        if len(sleeps) == 2:  # after register + one heartbeat, ask it to stop
-            admin.send_command(agent.worker_id, WorkerCommand.SHUTDOWN)
-
-    agent = make_agent(config, http, sleep=sleep)
-    agent.run_forever()
+    agent = make_agent(config, http, sleep=lambda s: __import__("time").sleep(0.01))
+    agent.claim_wait_s = 0
+    agent.register()
+    FarmClient("http://testserver", TOKEN, http=http).send_command(
+        agent.worker_id, WorkerCommand.SHUTDOWN
+    )
+    runner = threading.Thread(target=agent.run_forever)
+    runner.start()
+    runner.join(timeout=10)
+    assert not runner.is_alive()
     assert agent.stopped
-    assert sleeps == [10, 10]
 
 
 def test_drain_command_sets_flag(config, http):

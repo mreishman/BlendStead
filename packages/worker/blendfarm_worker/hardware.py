@@ -15,6 +15,8 @@ import psutil
 
 from blendfarm_core.schemas import WorkerCapabilities
 
+from .blender_manager import installed_versions
+
 _ARCH = {"amd64": "x64", "x86_64": "x64", "x64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 
 
@@ -52,15 +54,6 @@ def free_disk_gb(path: Path) -> float:
     return round(shutil.disk_usage(path).free / 1024**3, 1)
 
 
-def cached_blender_versions(blender_dir: Path) -> list[str]:
-    """Version folders in the Blender cache. ``*.tmp`` folders are unfinished installs."""
-    if not blender_dir.is_dir():
-        return []
-    return sorted(
-        p.name for p in blender_dir.iterdir() if p.is_dir() and not p.name.endswith(".tmp")
-    )
-
-
 def collect_capabilities(cache_dir: Path, blender_dir: Path) -> WorkerCapabilities:
     return WorkerCapabilities(
         os=os_name(),  # type: ignore[arg-type]
@@ -69,5 +62,5 @@ def collect_capabilities(cache_dir: Path, blender_dir: Path) -> WorkerCapabiliti
         cpu_cores=psutil.cpu_count(logical=True) or 1,
         ram_gb=round(psutil.virtual_memory().total / 1024**3, 1),
         free_disk_gb=free_disk_gb(cache_dir),
-        blender_versions=cached_blender_versions(blender_dir),
+        blender_versions=installed_versions(blender_dir),
     )

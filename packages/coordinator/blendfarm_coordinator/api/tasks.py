@@ -1,0 +1,146 @@
+"""Task detail and the worker side of a task: outputs, complete, fail."""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
+from pydantic import ValidationError
+from sqlmodel import Session, select
+
+from blendfarm_core.schemas import (
+    Inspection,
+    OutputInfo,
+    ProjectStatus,
+    TaskComplete,
+    TaskFail,
+    TaskInfo,
+    TaskKind,
+    TaskStatus,
+)
+
+from ..auth import require_token
+from ..db import get_session
+from ..models import Output, Project, Task
+from ..scheduler import complete_task, fail_task, frames_present
+from ..views import output_info, task_info
+from .deps import get_or_404, now, settings
+
+router = APIRouter(prefix="/api/tasks", tags=["tasks"], dependencies=[Depends(require_token)])
+
+OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
+FRAME_RE = re.compile(r"(\d+)\.[A-Za-z0-9]+$")
+LOG_TAIL_MAX = 64 * 1024
+
+
+def _owned_running(session: Session, task_id: str, worker_id: str) -> Task:
+    task = get_or_404(session, Task, task_id, "task")
+    if task.status != TaskStatus.RUNNING.value or task.worker_id != worker_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "task is not running on this worker")
+    return task
+
+
+def _tail(text: str | None) -> str | None:
+    return text[-LOG_TAIL_MAX:] if text else text
+
+
+@router.get("/{task_id}", response_model=TaskInfo)
+def get_task(task_id: str, session: Session = Depends(get_session)) -> TaskInfo:
+    return task_info(get_or_404(session, Task, task_id, "task"))
+
+
+@router.get("/{task_id}/log", response_class=PlainTextResponse)
+def get_task_log(task_id: str, session: Session = Depends(get_session)) -> str:
+    return get_or_404(session, Task, task_id, "task").log_tail or ""
+
+
+@router.put("/{task_id}/outputs/{filename}", response_model=OutputInfo)
+async def upload_output(
+    task_id: str,
+    filename: str,
+    request: Request,
+    worker_id: str = Query(),
+    session: Session = Depends(get_session),
+) -> OutputInfo:
+    task = _owned_running(session, task_id, worker_id)
+    if task.kind != TaskKind.RENDER.value or not task.job_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "only render tasks have outputs")
+    if not OUTPUT_NAME_RE.match(filename):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid output file name")
+    m = FRAME_RE.search(filename)
+    frame = int(m.group(1)) if m else None
+
+    rel = f"{task.job_id}/frames/{filename}"
+    dest = settings(request).results_dir / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{filename}.{uuid.uuid4().hex}.tmp")
+    size = 0
+    f = await run_in_threadpool(open, tmp, "wb")
+    try:
+        async for block in request.stream():
+            size += len(block)
+            await run_in_threadpool(f.write, block)
+    finally:
+        await run_in_threadpool(f.close)
+    tmp.replace(dest)
+
+    # Re-uploading a frame (e.g. after a retry) replaces the earlier record.
+    out = session.exec(
+        select(Output).where(Output.job_id == task.job_id, Output.filename == filename)
+    ).first()
+    if out is None:
+        out = Output(
+            id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
+            filename=filename, path=rel, size=size, created_at=now(request),
+        )
+    else:
+        out.task_id, out.size, out.created_at = task.id, size, now(request)
+    session.add(out)
+    session.commit()
+    session.refresh(out)
+    return output_info(out)
+
+
+@router.post("/{task_id}/complete", response_model=TaskInfo)
+def complete(
+    task_id: str, body: TaskComplete, request: Request, session: Session = Depends(get_session)
+) -> TaskInfo:
+    task = _owned_running(session, task_id, body.worker_id)
+    t = now(request)
+    log_tail = _tail(body.log_tail)
+
+    if task.kind == TaskKind.INSPECT.value:
+        try:
+            inspection = Inspection.model_validate(body.inspection or {})
+        except ValidationError as exc:
+            fail_task(session, task, f"invalid inspection result: {exc.errors()[:3]}", t, log_tail)
+        else:
+            project = get_or_404(session, Project, task.project_id, "project")
+            project.inspection_json = inspection.model_dump_json()
+            project.status = ProjectStatus.READY.value
+            project.error = None
+            session.add(project)
+            complete_task(session, task, t, log_tail)
+    else:
+        frames = json.loads(task.frames_json)
+        missing = sorted(set(frames) - frames_present(session, task.job_id or "", frames))
+        if missing:
+            fail_task(session, task, f"finished without frames {missing[:20]}", t, log_tail)
+        else:
+            complete_task(session, task, t, log_tail)
+    session.commit()
+    session.refresh(task)
+    return task_info(task)
+
+
+@router.post("/{task_id}/fail", response_model=TaskInfo)
+def fail(task_id: str, body: TaskFail, request: Request, session: Session = Depends(get_session)) -> TaskInfo:
+    task = _owned_running(session, task_id, body.worker_id)
+    fail_task(session, task, body.error, now(request), _tail(body.log_tail))
+    session.commit()
+    session.refresh(task)
+    return task_info(task)

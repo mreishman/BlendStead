@@ -1,0 +1,63 @@
+"""Runs inside Blender: describe the loaded scene as JSON.
+
+    blender -b scene.blend --python inspect_scene.py -- --out result.json
+"""
+
+import json
+import os
+import sys
+
+import bpy
+
+
+def arg(name):
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    return argv[argv.index(name) + 1]
+
+
+def samples(scene):
+    engine = scene.render.engine
+    if engine == "CYCLES":
+        return scene.cycles.samples
+    if engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee"):
+        return scene.eevee.taa_render_samples
+    return None
+
+
+def file_problems():
+    missing, absolute = [], []
+    for path in sorted(set(bpy.utils.blend_paths(absolute=False, packed=False, local=False))):
+        if not path.startswith("//"):
+            absolute.append(path)
+        if any(token in path for token in ("#", "<UDIM>", "<UVTILE>")):
+            continue  # sequences and tiles are not single files
+        if not os.path.exists(bpy.path.abspath(path)):
+            missing.append(path)
+    return missing, absolute
+
+
+scene = bpy.context.scene
+render = scene.render
+missing, absolute = file_problems()
+result = {
+    "blender_version": bpy.app.version_string,
+    "scene": scene.name,
+    "scenes": [s.name for s in bpy.data.scenes],
+    "engine": render.engine,
+    "frame_start": scene.frame_start,
+    "frame_end": scene.frame_end,
+    "frame_step": scene.frame_step,
+    "fps": render.fps / render.fps_base,
+    "resolution_x": render.resolution_x,
+    "resolution_y": render.resolution_y,
+    "resolution_percentage": render.resolution_percentage,
+    "samples": samples(scene),
+    "output_format": render.image_settings.file_format,
+    "camera": scene.camera.name if scene.camera else None,
+    "view_layers": [vl.name for vl in scene.view_layers if vl.use],
+    "missing_files": missing,
+    "absolute_paths": absolute,
+}
+with open(arg("--out"), "w", encoding="utf-8") as f:
+    json.dump(result, f, indent=2)
+print("BLENDFARM inspection written")

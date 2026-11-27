@@ -40,6 +40,7 @@ class WorkerConfig:
         token: str | None = None,
         name: str | None = None,
         state_dir: Path | None = None,
+        blender_dir: Path | None = None,
     ) -> WorkerConfig:
         url = coordinator_url or os.environ.get("BLENDFARM_URL")
         if not url:
@@ -54,5 +55,5 @@ class WorkerConfig:
             token=token.strip(),
             name=name or os.environ.get("BLENDFARM_WORKER_NAME") or socket.gethostname(),
             state_dir=Path(state_dir or root / "worker"),
-            blender_dir=root / "blender",
+            blender_dir=Path(blender_dir or os.environ.get("BLENDFARM_BLENDER_DIR") or root / "blender"),
         )

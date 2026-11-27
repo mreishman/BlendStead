@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.1 (2026-11-27)
+> Status: design blueprint, v0.2 (2026-11-27). Phases 1–2 built.
 
 ## 0. Decisions at a glance
 
@@ -163,7 +163,8 @@ UPLOADING → INSPECTING → READY (waiting for submit) → QUEUED → RUNNING �
   - Files: `blender-{ver}-windows-x64.zip`, `blender-{ver}-windows-arm64.zip`, `blender-{ver}-linux-x64.tar.xz`, `blender-{ver}-macos-arm64.dmg`, `blender-{ver}-macos-x64.dmg`
   - Checksums: `blender-{ver}.sha256` in the same folder.
 - The **coordinator** keeps a version manifest. It scrapes the release directory listing every 24 h and caches the result in SQLite (`blender_versions`: version, os, arch, url, sha256, size). Workers ask the coordinator to resolve a version instead of scraping it themselves, so there is one place to fix if blender.org changes its layout.
-- Only blender.org URLs are allowed (hard-coded host allow-list), and every file is checked against its published SHA256 before it is extracted or run.
+- **Sources and mirrors.** blender.org is tried first, then the official mirrors listed on blender.org (configurable with `BLENDFARM_BLENDER_SOURCES`). Downloads are only allowed from those hosts. This matters in practice: blender.org's Cloudflare bot check can block automated requests outright.
+- **Checksums.** Every file is checked against its published SHA256 before it is extracted or run. A checksum read from blender.org is trusted as is. One read from a mirror must match the same file on a second, independent mirror, so no single mirror operator can substitute a build.
 
 ### 5.3 Download, cache and install on the worker
 - Cache folder:
@@ -434,7 +435,7 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 - Optional HTTPS with a self-signed certificate (phase 6). By default it is plain HTTP, which is acceptable on a trusted LAN. The dashboard says so.
 - Safety measures even on a trusted LAN:
   - Safe zip extraction (no absolute paths, no `..`, limit on extracted size, limit on file count).
-  - Blender downloads limited to the blender.org host allow-list and checked with SHA256.
+  - Blender downloads limited to blender.org and its configured official mirrors, checked with SHA256 (mirror checksums confirmed by a second mirror).
   - **Python scripts inside `.blend` files are off by default.** Blender runs with `--disable-autoexec` unless the job sets `allow_scripts: true`. Drivers and rigs that need it can turn it on per job.
   - Upload size limit (default 20 GB).
 - Firewall: only the coordinator needs an inbound port. Workers only make outbound connections.

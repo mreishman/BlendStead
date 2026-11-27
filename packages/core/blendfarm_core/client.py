@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
+import math
+import time
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
 
+from .download import ProgressFn, download, sha256_file
 from .schemas import (
+    BlenderBuild,
+    ClaimResponse,
     HeartbeatRequest,
     HeartbeatResponse,
+    JobCreate,
+    JobInfo,
+    JobStatus,
+    OutputInfo,
+    ProjectInfo,
+    ProjectStatus,
     RegisterRequest,
     RegisterResponse,
+    TaskAssignment,
+    TaskComplete,
+    TaskFail,
+    TaskInfo,
+    UploadComplete,
+    UploadCreate,
+    UploadInfo,
     WorkerCommand,
     WorkerCommandRequest,
     WorkerInfo,
@@ -97,4 +117,161 @@ class FarmClient:
             "POST",
             f"/api/workers/{worker_id}/commands",
             json=WorkerCommandRequest(command=command).model_dump(mode="json"),
+        )
+
+    # --- uploads and projects ---
+    def upload_file(
+        self,
+        path: str | Path,
+        *,
+        main_blend: str | None = None,
+        on_progress: ProgressFn | None = None,
+    ) -> ProjectInfo:
+        """Upload a .blend or .zip in chunks and return the new (or existing) project."""
+        path = Path(path)
+        size = path.stat().st_size
+        info = UploadInfo.model_validate(
+            self._request(
+                "POST",
+                "/api/uploads",
+                json=UploadCreate(
+                    filename=path.name, size=size, sha256=sha256_file(path)
+                ).model_dump(),
+            )
+        )
+        received = set(info.received)
+        with open(path, "rb") as f:
+            for n in range(info.chunk_count):
+                if n in received:
+                    continue
+                f.seek(n * info.chunk_size)
+                self._request(
+                    "PUT",
+                    f"/api/uploads/{info.id}/chunks/{n}",
+                    content=f.read(info.chunk_size),
+                    headers={"Content-Type": "application/octet-stream"},
+                )
+                if on_progress:
+                    on_progress(min((n + 1) * info.chunk_size, size), size)
+        data = self._request(
+            "POST",
+            f"/api/uploads/{info.id}/complete",
+            json=UploadComplete(main_blend=main_blend).model_dump(),
+        )
+        return ProjectInfo.model_validate(data)
+
+    def get_project(self, project_id: str) -> ProjectInfo:
+        return ProjectInfo.model_validate(self._request("GET", f"/api/projects/{project_id}"))
+
+    def reinspect_project(self, project_id: str) -> ProjectInfo:
+        return ProjectInfo.model_validate(
+            self._request("POST", f"/api/projects/{project_id}/inspect")
+        )
+
+    def wait_for_project(self, project_id: str, timeout: float = 600, poll: float = 1) -> ProjectInfo:
+        deadline = time.monotonic() + timeout
+        while True:
+            project = self.get_project(project_id)
+            if project.status is not ProjectStatus.INSPECTING or time.monotonic() > deadline:
+                return project
+            time.sleep(poll)
+
+    def download_project(self, project_id: str, dest: Path, sha256: str | None = None) -> Path:
+        return download(
+            self._http, f"/api/projects/{project_id}/archive", dest, sha256=sha256,
+            headers=self._auth,
+        )
+
+    # --- jobs ---
+    def submit_job(self, job: JobCreate) -> JobInfo:
+        return JobInfo.model_validate(
+            self._request("POST", "/api/jobs", json=job.model_dump(exclude_none=True))
+        )
+
+    def get_job(self, job_id: str) -> JobInfo:
+        return JobInfo.model_validate(self._request("GET", f"/api/jobs/{job_id}"))
+
+    def list_jobs(self, status: JobStatus | None = None, limit: int = 50) -> list[JobInfo]:
+        params: dict[str, Any] = {"limit": limit}
+        if status:
+            params["status"] = status.value
+        return [JobInfo.model_validate(j) for j in self._request("GET", "/api/jobs", params=params)]
+
+    def list_tasks(self, job_id: str) -> list[TaskInfo]:
+        return [TaskInfo.model_validate(t) for t in self._request("GET", f"/api/jobs/{job_id}/tasks")]
+
+    def wait_for_job(
+        self,
+        job_id: str,
+        timeout: float = 3600,
+        poll: float = 2,
+        on_update: Callable[[JobInfo], None] | None = None,
+    ) -> JobInfo:
+        deadline = time.monotonic() + timeout
+        while True:
+            job = self.get_job(job_id)
+            if on_update:
+                on_update(job)
+            if job.status in (JobStatus.DONE, JobStatus.FAILED) or time.monotonic() > deadline:
+                return job
+            time.sleep(poll)
+
+    def list_outputs(self, job_id: str) -> list[OutputInfo]:
+        return [
+            OutputInfo.model_validate(o) for o in self._request("GET", f"/api/jobs/{job_id}/outputs")
+        ]
+
+    def download_job_zip(self, job_id: str, dest: Path) -> Path:
+        return download(self._http, f"/api/jobs/{job_id}/download.zip", dest, headers=self._auth)
+
+    def get_task_log(self, task_id: str) -> str:
+        resp = self._http.get(f"/api/tasks/{task_id}/log", headers=self._auth)
+        if resp.status_code >= 400:
+            raise FarmAPIError(resp.status_code, resp.text)
+        return resp.text
+
+    # --- worker side ---
+    def claim(self, worker_id: str, wait_s: float = 25) -> TaskAssignment | None:
+        data = self._request(
+            "POST",
+            f"/api/workers/{worker_id}/claim",
+            params={"wait_s": wait_s},
+            timeout=httpx.Timeout(30.0, read=max(30.0, math.ceil(wait_s) + 15)),
+        )
+        return ClaimResponse.model_validate(data).assignment
+
+    def resolve_blender(self, version: str, os: str, arch: str) -> BlenderBuild:
+        data = self._request(
+            "GET", "/api/blender/resolve", params={"version": version, "os": os, "arch": arch},
+            timeout=httpx.Timeout(120.0),
+        )
+        return BlenderBuild.model_validate(data)
+
+    def upload_output(self, task_id: str, worker_id: str, path: Path) -> OutputInfo:
+        def chunks():
+            with open(path, "rb") as f:
+                while block := f.read(1024 * 1024):
+                    yield block
+
+        data = self._request(
+            "PUT",
+            f"/api/tasks/{task_id}/outputs/{path.name}",
+            params={"worker_id": worker_id},
+            content=chunks(),
+            headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(path.stat().st_size),
+            },
+            timeout=httpx.Timeout(300.0),
+        )
+        return OutputInfo.model_validate(data)
+
+    def complete_task(self, task_id: str, body: TaskComplete) -> TaskInfo:
+        return TaskInfo.model_validate(
+            self._request("POST", f"/api/tasks/{task_id}/complete", json=body.model_dump())
+        )
+
+    def fail_task(self, task_id: str, body: TaskFail) -> TaskInfo:
+        return TaskInfo.model_validate(
+            self._request("POST", f"/api/tasks/{task_id}/fail", json=body.model_dump())
         )

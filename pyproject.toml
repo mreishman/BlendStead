@@ -25,3 +25,9 @@ blendfarm-worker = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # Starlette's TestClient warns about httpx options our real client uses.
+    "ignore::DeprecationWarning:starlette.*",
+    "ignore::DeprecationWarning:fastapi.testclient",
+    "ignore:You should not use the 'timeout' argument with the TestClient",
+]

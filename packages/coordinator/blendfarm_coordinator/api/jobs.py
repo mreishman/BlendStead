@@ -1,0 +1,204 @@
+"""Render jobs: submit, inspect progress, download results."""
+
+from __future__ import annotations
+
+import re
+import uuid
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, StreamingResponse
+from sqlmodel import Session, select
+
+from blendfarm_core.frames import chunk, frame_list
+from blendfarm_core.schemas import (
+    Inspection,
+    JobCreate,
+    JobInfo,
+    JobStatus,
+    OutputInfo,
+    ProjectStatus,
+    RenderSettings,
+    TaskInfo,
+    TaskKind,
+)
+
+from ..auth import require_token
+from ..db import get_session
+from ..manifest import ManifestError
+from ..models import Job, Output, Project, Task
+from ..scheduler import new_task
+from ..views import job_info, output_info, task_info
+from .deps import get_or_404, manifest, now, settings
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"], dependencies=[Depends(require_token)])
+
+
+@router.post("", response_model=JobInfo, status_code=status.HTTP_201_CREATED)
+def create_job(body: JobCreate, request: Request, session: Session = Depends(get_session)) -> JobInfo:
+    project = get_or_404(session, Project, body.project_id, "project")
+    if project.status != ProjectStatus.READY.value or not project.inspection_json:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"project is {project.status}" + (f": {project.error}" if project.error else ""),
+        )
+    insp = Inspection.model_validate_json(project.inspection_json)
+    start = body.frame_start if body.frame_start is not None else insp.frame_start
+    end = body.frame_end if body.frame_end is not None else insp.frame_end
+    try:
+        frames = frame_list(start, end, body.frame_step)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    if body.blender_version:
+        try:
+            version = manifest(request).pick_version(body.blender_version)
+        except ManifestError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    else:
+        version = project.blender_version or ""
+
+    render_settings = RenderSettings(
+        engine=body.engine,
+        output_format=body.output_format,
+        samples=body.samples,
+        resolution_pct=body.resolution_pct,
+        allow_scripts=body.allow_scripts,
+    )
+    t = now(request)
+    job = Job(
+        id=uuid.uuid4().hex,
+        project_id=project.id,
+        name=body.name or f"{project.filename} {start}-{end}",
+        priority=body.priority,
+        blender_version=version,
+        frame_start=start,
+        frame_end=end,
+        frame_step=body.frame_step,
+        chunk_size=body.chunk_size,
+        settings_json=render_settings.model_dump_json(),
+        max_attempts=body.max_attempts,
+        created_at=t,
+    )
+    session.add(job)
+    for i, frames_chunk in enumerate(chunk(frames, body.chunk_size)):
+        session.add(
+            new_task(
+                kind=TaskKind.RENDER,
+                project_id=project.id,
+                job_id=job.id,
+                index=i,
+                frames=frames_chunk,
+                blender_version=version,
+                settings=render_settings,
+                max_attempts=body.max_attempts,
+                now=t,
+            )
+        )
+    session.commit()
+    session.refresh(job)
+    return job_info(session, job)
+
+
+@router.get("", response_model=list[JobInfo])
+def list_jobs(
+    session: Session = Depends(get_session),
+    status_: JobStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> list[JobInfo]:
+    query = select(Job).order_by(Job.created_at.desc()).limit(limit)  # type: ignore[attr-defined]
+    if status_:
+        query = query.where(Job.status == status_.value)
+    return [job_info(session, j) for j in session.exec(query)]
+
+
+@router.get("/{job_id}", response_model=JobInfo)
+def get_job(job_id: str, session: Session = Depends(get_session)) -> JobInfo:
+    return job_info(session, get_or_404(session, Job, job_id, "job"))
+
+
+@router.get("/{job_id}/tasks", response_model=list[TaskInfo])
+def list_job_tasks(job_id: str, session: Session = Depends(get_session)) -> list[TaskInfo]:
+    get_or_404(session, Job, job_id, "job")
+    rows = session.exec(select(Task).where(Task.job_id == job_id).order_by(Task.index))
+    return [task_info(t) for t in rows]
+
+
+def _outputs(session: Session, job_id: str) -> list[Output]:
+    return list(
+        session.exec(select(Output).where(Output.job_id == job_id).order_by(Output.frame, Output.filename))
+    )
+
+
+@router.get("/{job_id}/outputs", response_model=list[OutputInfo])
+def list_outputs(job_id: str, session: Session = Depends(get_session)) -> list[OutputInfo]:
+    get_or_404(session, Job, job_id, "job")
+    return [output_info(o) for o in _outputs(session, job_id)]
+
+
+@router.get("/{job_id}/outputs/{output_id}")
+def download_output(
+    job_id: str, output_id: str, request: Request, session: Session = Depends(get_session)
+) -> FileResponse:
+    out = get_or_404(session, Output, output_id, "output")
+    if out.job_id != job_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown output")
+    return FileResponse(settings(request).results_dir / out.path, filename=out.filename)
+
+
+class _ZipSink:
+    """Write-only, unseekable buffer so zipfile streams with data descriptors."""
+
+    def __init__(self) -> None:
+        self.buf = bytearray()
+        self.pos = 0
+
+    def write(self, data: bytes) -> int:
+        self.buf += data
+        self.pos += len(data)
+        return len(data)
+
+    def tell(self) -> int:
+        return self.pos
+
+    def flush(self) -> None:
+        pass
+
+    def take(self) -> bytes:
+        data = bytes(self.buf)
+        self.buf.clear()
+        return data
+
+
+def iter_zip(files: list[tuple[Path, str]]) -> Iterator[bytes]:
+    sink = _ZipSink()
+    with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:  # type: ignore[arg-type]
+        for path, arcname in files:
+            info = zipfile.ZipInfo.from_file(path, arcname)
+            with open(path, "rb") as src, zf.open(info, "w", force_zip64=True) as dst:
+                while block := src.read(1024 * 1024):
+                    dst.write(block)
+                    if len(sink.buf) >= 1024 * 1024:
+                        yield sink.take()
+            if sink.buf:
+                yield sink.take()
+    if sink.buf:
+        yield sink.take()
+
+
+@router.get("/{job_id}/download.zip")
+def download_zip(job_id: str, request: Request, session: Session = Depends(get_session)) -> StreamingResponse:
+    job = get_or_404(session, Job, job_id, "job")
+    outputs = _outputs(session, job_id)
+    if not outputs:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no outputs yet")
+    root = settings(request).results_dir
+    files = [(root / o.path, o.filename) for o in outputs]
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", job.name).strip("_") or job.id
+    return StreamingResponse(
+        iter_zip(files),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'},
+    )
