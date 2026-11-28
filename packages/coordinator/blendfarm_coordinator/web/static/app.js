@@ -199,10 +199,14 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = new FormData(form);
   const job = { project_id: form.dataset.project, allow_scripts: data.get("allow_scripts") === "on" };
+  const tiled = data.get("mode") === "tiled";
   for (const key of ["name", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
-  for (const key of ["frame_start", "frame_end", "frame_step", "chunk_size", "samples", "resolution_pct"]) {
+  const numbers = tiled ? ["frame", "samples", "resolution_pct"]
+                        : ["frame_start", "frame_end", "frame_step", "chunk_size", "samples", "resolution_pct"];
+  for (const key of numbers) {
     if (data.get(key) !== null && data.get(key) !== "") job[key] = Number(data.get(key));
   }
+  if (tiled) job.tiles = data.get("tiles");
   const errorBox = document.getElementById("submit-error");
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
@@ -214,6 +218,15 @@ document.addEventListener("submit", async (e) => {
     errorBox.hidden = false;
     button.disabled = false;
   }
+});
+
+// Show the fields for the chosen render mode.
+document.addEventListener("change", (e) => {
+  if (e.target.name !== "mode") return;
+  const form = e.target.closest("form");
+  const tiled = e.target.value === "tiled";
+  form.querySelectorAll(".mode-tiled").forEach((el) => { el.hidden = !tiled; });
+  form.querySelectorAll(".mode-animation").forEach((el) => { el.hidden = tiled; });
 });
 
 document.addEventListener("DOMContentLoaded", () => { connect(); setupUpload(); });

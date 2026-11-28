@@ -29,6 +29,10 @@ class Settings:
     sweep_interval_s: float = 5.0
     upload_chunk_size: int = 8 * 1024 * 1024
     max_upload_bytes: int = 20 * 1024**3
+    # Adaptive chunking aims for tasks of about this long (render + scene load).
+    target_task_s: float = 300.0
+    # Keep verified Blender builds on the coordinator so workers download them over the LAN.
+    blender_cache: bool = True
 
     @property
     def db_path(self) -> Path:
@@ -45,6 +49,10 @@ class Settings:
     @property
     def results_dir(self) -> Path:
         return self.data_dir / "results"
+
+    @property
+    def blender_cache_dir(self) -> Path:
+        return self.data_dir / "blender-cache"
 
     @classmethod
     def load(

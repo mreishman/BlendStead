@@ -35,7 +35,25 @@
       <input id="f-name" name="name" value="{{ project.filename.rsplit('.', 1)[0] }}">
     </div>
   </div>
-  <div class="field-row">
+  <fieldset class="mode-choice">
+    <legend>What to render</legend>
+    <label class="check"><input type="radio" name="mode" value="animation" checked> Animation: a range of frames, split into chunks</label>
+    <label class="check"><input type="radio" name="mode" value="tiled" {% if insp.engine != "CYCLES" %}disabled{% endif %}>
+      One still frame, split into tiles across workers{% if insp.engine != "CYCLES" %} (Cycles scenes only){% endif %}</label>
+  </fieldset>
+  <div class="field-row mode-tiled" hidden>
+    <div class="field small"><label for="f-frame">Frame</label>
+      <input id="f-frame" name="frame" type="number" value="{{ insp.frame_current if insp.frame_current is not none else insp.frame_start }}"></div>
+    <div class="field small"><label for="f-tiles">Tiles</label>
+      <select id="f-tiles" name="tiles">
+        <option value="2x2">2 × 2</option><option value="3x3">3 × 3</option>
+        <option value="4x4" selected>4 × 4</option><option value="6x6">6 × 6</option><option value="8x8">8 × 8</option>
+      </select></div>
+  </div>
+  {% if insp.uses_compositor %}
+  <p class="notice warn mode-tiled" hidden>This scene uses the compositor. Tiles are rendered without it, so effects such as glare and blur will be missing from a tiled still.</p>
+  {% endif %}
+  <div class="field-row mode-animation">
     <div class="field small"><label for="f-start">First frame</label>
       <input id="f-start" name="frame_start" type="number" value="{{ insp.frame_start }}" required></div>
     <div class="field small"><label for="f-end">Last frame</label>
@@ -43,10 +61,10 @@
     <div class="field small"><label for="f-step">Every nth frame</label>
       <input id="f-step" name="frame_step" type="number" min="1" value="{{ insp.frame_step or 1 }}"></div>
     <div class="field small"><label for="f-chunk">Frames per chunk</label>
-      <input id="f-chunk" name="chunk_size" type="number" min="1" value="5"
+      <input id="f-chunk" name="chunk_size" type="number" min="1" placeholder="Automatic"
              aria-describedby="chunk-hint"></div>
   </div>
-  <p class="hint" id="chunk-hint">Each chunk goes to one worker. Smaller chunks spread work more evenly; larger ones spend less time loading the scene.</p>
+  <p class="hint mode-animation" id="chunk-hint">Each chunk goes to one worker. Left empty, the farm starts with 5 frames and resizes chunks to about 5 minutes each once it knows how long a frame takes.</p>
   <div class="field-row">
     <div class="field"><label for="f-engine">Engine</label>
       <select id="f-engine" name="engine">

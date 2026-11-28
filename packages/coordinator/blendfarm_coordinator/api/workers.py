@@ -20,6 +20,8 @@ from blendfarm_core.schemas import (
     RegisterResponse,
     RenderSettings,
     TaskAssignment,
+    TaskKind,
+    TaskPayload,
     TaskStatus,
     WorkerCapabilities,
     WorkerCommand,
@@ -31,8 +33,8 @@ from blendfarm_core.schemas import (
 
 from ..auth import require_token
 from ..db import get_session
-from ..models import Project, Task, Worker
-from ..scheduler import claim_next, fail_task, frames_present
+from ..models import Output, Project, Task, Worker
+from ..scheduler import claim_next, fail_task, frames_present, prefetch_versions
 from ..views import assigned_project, task_info
 
 router = APIRouter(prefix="/api/workers", tags=["workers"], dependencies=[Depends(require_token)])
@@ -134,8 +136,9 @@ def heartbeat(
     worker.reported_status = body.status
     worker.current_task_id = body.task_id
     worker.progress = body.progress
-    if body.free_disk_gb is not None or body.blender_versions is not None or body.probe:
-        caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
+    caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
+    if (body.free_disk_gb is not None or body.blender_versions is not None or body.probe
+            or body.projects is not None):
         if body.free_disk_gb is not None:
             caps.free_disk_gb = body.free_disk_gb
         if body.blender_versions is not None:
@@ -145,6 +148,8 @@ def heartbeat(
             caps.backends = body.probe.backends
             caps.gpus = body.probe.gpus
             caps.probed = True
+        if body.projects is not None:
+            caps.projects = body.projects
         new_caps = caps.model_dump_json()
         if new_caps != worker.capabilities_json:
             worker.capabilities_json = new_caps
@@ -163,9 +168,14 @@ def heartbeat(
     worker.pending_commands_json = "[]"
     session.add(worker)
     session.commit()
+    prefetch: list[str] = []
+    if worker.enabled:
+        prefetch = prefetch_versions(session, caps, request.app.state.manifest,
+                                     request.app.state.prefetch)
     return HeartbeatResponse(
         commands=commands,
         heartbeat_interval_s=request.app.state.settings.heartbeat_interval_s,
+        prefetch=prefetch,
     )
 
 
@@ -237,6 +247,7 @@ def claim(
                 assert project is not None
                 frames = json.loads(task.frames_json)
                 skip = sorted(frames_present(session, task.job_id, frames)) if task.job_id else []
+                payload = _payload(session, task)
                 return ClaimResponse(
                     assignment=TaskAssignment(
                         task=task_info(task),
@@ -244,8 +255,32 @@ def claim(
                         settings=RenderSettings.model_validate_json(task.settings_json),
                         skip_frames=skip,
                         lease_s=settings.lease_s,
+                        payload=payload,
                     )
                 )
         if time.monotonic() >= deadline:
             return ClaimResponse()
         time.sleep(min(1.0, max(0.0, deadline - time.monotonic())))
+
+
+def _payload(session: Session, task: Task) -> TaskPayload | None:
+    """Tile rectangle for a tile task; for a merge task, every tile with its uploaded file."""
+    if not task.payload_json:
+        return None
+    payload = TaskPayload.model_validate_json(task.payload_json)
+    if task.kind != TaskKind.MERGE.value:
+        return payload
+    tiles = []
+    for tile_task in session.exec(
+        select(Task).where(Task.job_id == task.job_id, Task.kind == TaskKind.RENDER.value)
+        .order_by(Task.index)
+    ):
+        spec = TaskPayload.model_validate_json(tile_task.payload_json or "{}").tile
+        out = session.exec(
+            select(Output).where(Output.task_id == tile_task.id, Output.kind == "tile")
+        ).first()
+        if spec is None or out is None:
+            continue
+        tiles.append(spec.model_copy(update={"output_id": out.id, "filename": out.filename}))
+    payload.tiles = tiles
+    return payload

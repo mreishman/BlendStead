@@ -83,8 +83,17 @@ def job_info(session: Session, j: Job) -> JobInfo:
         counts[status] = n
     frames_total = len(frame_list(j.frame_start, j.frame_end, j.frame_step))
     frames_done = session.exec(
-        select(func.count(func.distinct(Output.frame))).where(Output.job_id == j.id)
+        select(func.count(func.distinct(Output.frame))).where(Output.job_id == j.id, Output.kind == "frame")
     ).one()
+    tiles_done = 0
+    if j.mode == "tiled":
+        tiles_done = session.exec(
+            select(func.count()).where(Output.job_id == j.id, Output.kind == "tile")
+        ).one()
+        tiles_total = j.tile_rows * j.tile_cols
+        progress = (tiles_done + frames_done) / (tiles_total + 1)
+    else:
+        progress = frames_done / frames_total if frames_total else 0.0
     return JobInfo(
         id=j.id,
         project_id=j.project_id,
@@ -94,6 +103,11 @@ def job_info(session: Session, j: Job) -> JobInfo:
         priority=j.priority,
         blender_version=j.blender_version,
         engine=j.engine,  # type: ignore[arg-type]
+        mode=j.mode,  # type: ignore[arg-type]
+        adaptive_chunks=j.adaptive_chunks,
+        tile_rows=j.tile_rows,
+        tile_cols=j.tile_cols,
+        tiles_done=tiles_done,
         frame_start=j.frame_start,
         frame_end=j.frame_end,
         frame_step=j.frame_step,
@@ -102,7 +116,7 @@ def job_info(session: Session, j: Job) -> JobInfo:
         tasks=counts,
         frames_total=frames_total,
         frames_done=frames_done,
-        progress=round(frames_done / frames_total, 4) if frames_total else 0.0,
+        progress=round(progress, 4),
         error=j.error,
         created_at=ts(j.created_at),  # type: ignore[arg-type]
         started_at=ts(j.started_at),
@@ -113,6 +127,7 @@ def job_info(session: Session, j: Job) -> JobInfo:
 def output_info(o: Output) -> OutputInfo:
     return OutputInfo(
         id=o.id, task_id=o.task_id, frame=o.frame, filename=o.filename, size=o.size,
+        kind=o.kind,  # type: ignore[arg-type]
         has_thumb=o.thumb_path is not None,
         created_at=ts(o.created_at),  # type: ignore[arg-type]
     )

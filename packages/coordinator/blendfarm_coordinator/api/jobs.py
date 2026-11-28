@@ -24,6 +24,7 @@ from blendfarm_core.schemas import (
     RenderSettings,
     TaskInfo,
     TaskKind,
+    TaskPayload,
     engine_family,
 )
 
@@ -32,6 +33,7 @@ from ..db import get_session
 from ..manifest import ManifestError
 from ..models import Job, Output, Project, Task
 from ..scheduler import cancel_job, delete_job, new_task, pause_job, resume_job, retry_failed
+from ..tiles import parse_grid, render_size, split
 from ..views import job_info, output_info, task_info
 from .deps import get_or_404, manifest, now, settings
 
@@ -47,10 +49,23 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
             f"project is {project.status}" + (f": {project.error}" if project.error else ""),
         )
     insp = Inspection.model_validate_json(project.inspection_json)
-    start = body.frame_start if body.frame_start is not None else insp.frame_start
-    end = body.frame_end if body.frame_end is not None else insp.frame_end
+    tiles = []
+    if body.tiles:
+        frame = body.frame if body.frame is not None else (
+            insp.frame_current if insp.frame_current is not None else insp.frame_start)
+        start = end = frame
+        pct = body.resolution_pct or insp.resolution_percentage
+        try:
+            rows, cols = parse_grid(body.tiles)
+            tiles = split(*render_size(insp.resolution_x, insp.resolution_y, pct),
+                          rows, cols, body.tile_margin_px)
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    else:
+        start = body.frame_start if body.frame_start is not None else insp.frame_start
+        end = body.frame_end if body.frame_end is not None else insp.frame_end
     try:
-        frames = frame_list(start, end, body.frame_step)
+        frames = frame_list(start, end, 1 if tiles else body.frame_step)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
@@ -70,24 +85,51 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         allow_scripts=body.allow_scripts,
     )
     engine = body.engine or engine_family(insp.engine)
+    if tiles and engine != "CYCLES":
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"tiles need Cycles; this job renders with {engine or insp.engine}. "
+            "EEVEE effects such as bloom and reflections would show seams between tiles.",
+        )
+    adaptive = body.chunk_size is None and not tiles
+    chunk_size = 1 if tiles else (body.chunk_size or 5)
     t = now(request)
     job = Job(
         id=uuid.uuid4().hex,
         project_id=project.id,
-        name=body.name or f"{project.filename} {start}-{end}",
+        name=body.name or (f"{project.filename} frame {start}, {body.tiles} tiles" if tiles
+                           else f"{project.filename} {start}-{end}"),
         priority=body.priority,
         blender_version=version,
         frame_start=start,
         frame_end=end,
-        frame_step=body.frame_step,
-        chunk_size=body.chunk_size,
+        frame_step=1 if tiles else body.frame_step,
+        chunk_size=chunk_size,
         settings_json=render_settings.model_dump_json(),
         engine=engine,
+        mode="tiled" if tiles else "animation",
+        adaptive_chunks=adaptive,
+        tile_rows=len({tl.row for tl in tiles}),
+        tile_cols=len({tl.col for tl in tiles}),
         max_attempts=body.max_attempts,
         created_at=t,
     )
     session.add(job)
-    for i, frames_chunk in enumerate(chunk(frames, body.chunk_size)):
+    common = dict(
+        project_id=project.id, job_id=job.id, blender_version=version, settings=render_settings,
+        max_attempts=body.max_attempts, engine=engine, now=t,
+    )
+    if tiles:
+        for i, tile in enumerate(tiles):
+            session.add(new_task(kind=TaskKind.RENDER, index=i, frames=frames,
+                                 payload_json=TaskPayload(tile=tile, frame=start).model_dump_json(),
+                                 **common))
+        session.add(new_task(kind=TaskKind.MERGE, index=len(tiles), frames=frames,
+                             payload_json=TaskPayload(frame=start).model_dump_json(), **common))
+        session.commit()
+        session.refresh(job)
+        return job_info(session, job)
+    for i, frames_chunk in enumerate(chunk(frames, chunk_size)):
         session.add(
             new_task(
                 kind=TaskKind.RENDER,
@@ -156,10 +198,11 @@ def list_job_tasks(job_id: str, session: Session = Depends(get_session)) -> list
     return [task_info(t) for t in rows]
 
 
-def _outputs(session: Session, job_id: str) -> list[Output]:
-    return list(
-        session.exec(select(Output).where(Output.job_id == job_id).order_by(Output.frame, Output.filename))
-    )
+def _outputs(session: Session, job_id: str, kind: str | None = None) -> list[Output]:
+    query = select(Output).where(Output.job_id == job_id)
+    if kind:
+        query = query.where(Output.kind == kind)
+    return list(session.exec(query.order_by(Output.frame, Output.filename)))
 
 
 @router.get("/{job_id}/outputs", response_model=list[OutputInfo])
@@ -235,7 +278,7 @@ def iter_zip(files: list[tuple[Path, str]]) -> Iterator[bytes]:
 @router.get("/{job_id}/download.zip")
 def download_zip(job_id: str, request: Request, session: Session = Depends(get_session)) -> StreamingResponse:
     job = get_or_404(session, Job, job_id, "job")
-    outputs = _outputs(session, job_id)
+    outputs = _outputs(session, job_id, kind="frame")  # tiles are an intermediate
     if not outputs:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no outputs yet")
     root = settings(request).results_dir

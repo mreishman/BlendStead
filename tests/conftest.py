@@ -63,7 +63,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return Settings(data_dir=tmp_path / "coordinator", token=TOKEN)
+    return Settings(data_dir=tmp_path / "coordinator", token=TOKEN, blender_cache=False)
 
 
 @pytest.fixture

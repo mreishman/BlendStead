@@ -20,6 +20,7 @@ from . import __version__
 from .api import blender, jobs, projects, tasks, uploads, workers
 from .api import events as events_api
 from .config import Settings
+from .blender_cache import BlenderCache, HttpFactory, _default_http
 from .db import make_engine
 from .events import EventBus, attach
 from .web import routes as web
@@ -36,6 +37,7 @@ def create_app(
     clock: Callable[[], float] = time.time,
     fetch: Fetcher = default_fetch,
     blender_sources: list[str] | None = None,
+    cache_http: HttpFactory = _default_http,
 ) -> FastAPI:
     """Build the app. ``db_path=":memory:"``, a fake ``clock`` and ``fetch`` are for tests."""
 
@@ -68,6 +70,10 @@ def create_app(
     app.state.engine = make_engine(db_path or settings.db_path)
     app.state.clock = clock
     app.state.bus = EventBus()
+    app.state.prefetch = set()  # versions someone asked every worker to download
+    app.state.blender_cache = BlenderCache(
+        settings.blender_cache_dir, enabled=settings.blender_cache, http_factory=cache_http
+    )
     attach(app.state.engine, app.state.bus)
     app.state.manifest = BlenderManifest(
         app.state.engine, sources=blender_sources, fetch=fetch, clock=clock

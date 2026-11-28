@@ -36,6 +36,16 @@ def file_problems():
     return missing, absolute
 
 
+def uses_compositor(scene):
+    if not scene.render.use_compositing:
+        return False
+    group = getattr(scene, "compositing_node_group", None)  # Blender 5.x
+    if group is not None:
+        return len(group.nodes) > 0
+    tree = getattr(scene, "node_tree", None)  # Blender 4.x
+    return bool(getattr(scene, "use_nodes", False) and tree and len(tree.nodes) > 0)
+
+
 scene = bpy.context.scene
 render = scene.render
 missing, absolute = file_problems()
@@ -57,6 +67,8 @@ result = {
     "view_layers": [vl.name for vl in scene.view_layers if vl.use],
     "missing_files": missing,
     "absolute_paths": absolute,
+    "frame_current": scene.frame_current,
+    "uses_compositor": uses_compositor(scene),
 }
 with open(arg("--out"), "w", encoding="utf-8") as f:
     json.dump(result, f, indent=2)

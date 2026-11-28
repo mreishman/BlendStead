@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.3 (2026-11-27). Phases 1–3 built.
+> Status: design blueprint, v0.4 (2026-11-27). Phases 1–4 built.
 
 ## 0. Decisions at a glance
 
@@ -236,31 +236,34 @@ Read Blender's stdout line by line:
 
 ## 7. Tile splitting and stitching (Cycles stills)
 
+*Rewritten during Phase 4 after testing on Blender 5.3. The original plan, denoising once after stitching from saved denoising passes, does not work there: Blender 5 saves only the final Combined image when rendering to a file, and getting passes out would need a compositor File Output graph whose API differs between 4.x and 5.x.*
+
 ### 7.1 Splitting
-- The user picks a grid (`2×2`, `3×3`, `4×4`, …) or "auto" (one tile per eligible worker, rounded to a grid).
-- Each tile task sets:
+- The user picks a grid (`2×2` up to `16×16`) and a frame (default: the scene's current frame). Tiles are Cycles only. EEVEE's screen-space effects would seam, so the API refuses them.
+- The render size is `resolution × percentage // 100`, as Blender computes it. Tile edges are `round(i × size / n)`, which covers every pixel exactly once, odd sizes included.
+- Each tile renders its rectangle **plus a margin** (default 32 px, clamped to the image) on the sides it shares with other tiles:
   ```python
-  r = scene.render
   r.use_border = True
   r.use_crop_to_border = True
-  r.border_min_x, r.border_max_x = x0, x1   # normalized 0..1
-  r.border_min_y, r.border_max_y = y0, y1
-  scene.cycles.seed = job_seed               # same seed for all tiles → consistent noise
-  scene.cycles.use_animated_seed = False
+  r.border_min_x = (x0 + 0.25) / width      # quarter-pixel nudge: the border is stored as
+  r.border_max_x = min(1.0, (x1 + 0.25) / width)   # float32 and must not round onto a neighbour
+  r.use_compositing = False                  # glare/blur are not pixel-local
+  scene.cycles.use_animated_seed = False     # same noise pattern in every tile
   ```
-- **Overlap**: each tile is enlarged by a margin (default 16 px, clamped to the image edges) to give the denoiser context. The extra margin is cropped off when stitching.
-- **Denoising**: denoising each tile on its own leaves seams. Default plan:
-  - Tiles render **without** denoising, but write the denoising data passes (Noisy Image, Denoising Albedo, Denoising Normal) to a multilayer EXR.
-  - The `merge` task stitches each pass, then runs **OpenImageDenoise** once on the full image. It does this in a short Blender run with a compositor Denoise node, so it uses Blender's bundled OIDN and needs no extra install.
-  - Option: "denoise per tile (faster, may show seams)".
+- **Denoising runs per tile**, in Cycles as usual. The margin lets the denoiser see past the tile edge.
+- **Measured on Blender 5.3**, 4×4 tiles against a full render of the same frame:
+  - With no margin, the error along seams is 2–5× the error elsewhere, which is visible.
+  - With 32 px, the seam error matches the rest of the image (ratio 0.99 on the CPU and 1.07 across three GPU workers).
+- Each tile is saved in the job's own output format with colour management already applied, so stitching only places pixels.
+- Scenes that use the compositor get a warning in the dashboard: tiled stills are rendered without it.
 
 ### 7.2 Stitching
-- The `merge` task runs on a worker (it needs Blender for the denoise step), or on the coordinator if it has Blender cached.
-- Steps: download all tile EXRs → for each tile, crop its margin → paste it at its pixel position in a full-size buffer (pass by pass for multilayer EXRs) → denoise → write the final file in the requested format (EXR, PNG, TIFF) and a JPEG thumbnail.
-- Work out pixel coordinates with the same rounding the tile split used (`floor(x * width)`), and test this with odd resolutions such as 1921×1081.
-- Fallback outside Blender: `OpenImageIO` (pip wheel) for plain stitching without denoising.
-
----
+- A `merge` task depends on all tile tasks: it is not handed out until every tile is done. It runs on any worker and needs no project, only the tiles.
+- `merge_tiles.py` runs inside Blender for its bundled OpenImageIO 3.x (Blender 4.0+ ships it). It uses nothing else from Blender, so the tests run the same script with OpenImageIO from PyPI.
+- **Pasting:** for each tile, crop the margin with an ROI and paste. Note that `ImageBufAlgo.paste` offsets the *source's* coordinates, so the paste origin is the tile's `render_rect` corner, not the kept rectangle's corner. Getting this wrong shifts every tile by its margin; the real-Blender check caught it.
+- **Bit depth:** pixels are copied in their native type, so 8-bit, 16-bit and float stay exact.
+- **Checks:** a coverage count makes sure every pixel was written exactly once.
+- The result is uploaded as frame N. Tiles stay listed as intermediate outputs, and the zip download contains only final frames.
 
 ## 8. Data model, API and storage
 
@@ -510,7 +513,7 @@ blendfarm/
 | **1. Skeleton** | Monorepo, core schemas, `.blend` header parser (both formats + compression), coordinator with SQLite, token auth, `/workers/register` + heartbeat, a basic worker that registers | Worker shows up as online in `/api/workers` |
 | **2. Single-machine render** | Upload (chunked), Blender manager (resolve → download → check → extract, all 3 OSes), inspect task, frame-chunk splitting, claim and lease, runner with progress parsing, output upload, zip download | Upload a `.blend` → frames rendered by a worker on another OS → download zip |
 | **3. Dashboard + multi-worker** | HTMX dashboard (upload, jobs, detail, workers), SSE, retries, worker blocking, cancel and pause, mDNS, capability probe, EEVEE support, `--disable-autoexec` | 3 mixed-OS workers render one animation together, with live progress in the browser |
-| **4. Tiles + speed** | Tile split, multilayer EXR passes, merge task with OIDN, odd-resolution tests, Blender pre-fetch, LAN peer cache, cache-affinity scheduling, adaptive chunk size | A 4×4 Cycles still renders across workers with no seams |
+| **4. Tiles + speed** | Tile split with overlap margins, per-tile denoise, merge task (OpenImageIO), odd-resolution tests, Blender pre-fetch, LAN peer cache, cache-affinity scheduling, adaptive chunk size | A 4×4 Cycles still renders across workers with no seams |
 | **5. AI + notifications** | MCP server (tools, resources, prompts, `get_preview` image), CLI, webhooks (ntfy, Discord, generic), browser notifications, MP4 post-process | Claude Code can submit, watch, inspect a preview and download a render on its own |
 | **6. Add-on + polish** | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
 

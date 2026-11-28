@@ -33,6 +33,7 @@ class WorkerCapabilities(BaseModel):
     # Filled by the capability probe: engines that rendered a test image.
     engines: list[str] = Field(default_factory=list)
     probed: bool = False
+    projects: list[str] = Field(default_factory=list)  # sha256 of projects cached on the worker
 
 
 class RegisterRequest(BaseModel):
@@ -63,6 +64,7 @@ class HeartbeatRequest(BaseModel):
     free_disk_gb: float | None = Field(default=None, ge=0)
     blender_versions: list[str] | None = None
     probe: ProbeResult | None = None  # sent once after a capability probe
+    projects: list[str] | None = None
 
 
 class ProbeResult(BaseModel):
@@ -77,6 +79,7 @@ class ProbeResult(BaseModel):
 class HeartbeatResponse(BaseModel):
     commands: list[WorkerCommand] = Field(default_factory=list)
     heartbeat_interval_s: int
+    prefetch: list[str] = Field(default_factory=list)  # Blender versions to download now
 
 
 class WorkerStatus(StrEnum):
@@ -114,6 +117,7 @@ class WorkerCommandRequest(BaseModel):
 # --------------------------------------------------------------------------- uploads
 
 SHA256_PATTERN = r"^[0-9a-fA-F]{64}$"
+TILES_PATTERN = r"^([1-9]|1[0-6])x([1-9]|1[0-6])$"
 VERSION_PATTERN = r"^\d+\.\d+(\.\d+)?$"
 
 
@@ -168,6 +172,8 @@ class Inspection(BaseModel):
     view_layers: list[str] = Field(default_factory=list)
     missing_files: list[str] = Field(default_factory=list)
     absolute_paths: list[str] = Field(default_factory=list)
+    frame_current: int | None = None
+    uses_compositor: bool = False
 
 
 class ProjectInfo(BaseModel):
@@ -197,7 +203,12 @@ class JobCreate(BaseModel):
     frame_start: int | None = None  # default: the scene's range
     frame_end: int | None = None
     frame_step: int = Field(default=1, ge=1)
-    chunk_size: int = Field(default=5, ge=1, le=10_000)
+    # Frames per task. Leave out to let the farm size chunks from measured render time.
+    chunk_size: int | None = Field(default=None, ge=1, le=10_000)
+    # Split one still frame into tiles, e.g. "4x4" (rows x columns). Cycles only.
+    tiles: str | None = Field(default=None, pattern=TILES_PATTERN)
+    frame: int | None = None  # the still frame to tile; default: the scene's current frame
+    tile_margin_px: int = Field(default=32, ge=0, le=512)
     output_format: OutputFormat = "PNG"
     engine: Engine | None = None  # default: the scene's engine
     samples: int | None = Field(default=None, ge=1)
@@ -235,6 +246,7 @@ class TaskStatus(StrEnum):
 class TaskKind(StrEnum):
     INSPECT = "inspect"
     RENDER = "render"
+    MERGE = "merge"  # stitch tiles into the final frame
 
 
 class RenderSettings(BaseModel):
@@ -254,6 +266,11 @@ class JobInfo(BaseModel):
     priority: int
     blender_version: str
     engine: Engine | None  # the engine that will render: job override or the scene's
+    mode: Literal["animation", "tiled"] = "animation"
+    adaptive_chunks: bool = False
+    tile_rows: int = 0
+    tile_cols: int = 0
+    tiles_done: int = 0
     frame_start: int
     frame_end: int
     frame_step: int
@@ -297,12 +314,32 @@ class AssignedProject(BaseModel):
     size: int
 
 
+class TileSpec(BaseModel):
+    """Pixel rectangles in Blender's convention: origin bottom-left, end exclusive."""
+
+    row: int  # 0 = bottom
+    col: int
+    rect: tuple[int, int, int, int]  # x0, y0, x1, y1 kept in the final image
+    render_rect: tuple[int, int, int, int]  # rect plus margin, what the tile task renders
+    width: int  # full image size in pixels
+    height: int
+    output_id: str | None = None  # set for the merge task once the tile is uploaded
+    filename: str | None = None
+
+
+class TaskPayload(BaseModel):
+    tile: TileSpec | None = None  # render task of a tiled job
+    tiles: list[TileSpec] = Field(default_factory=list)  # merge task
+    frame: int | None = None
+
+
 class TaskAssignment(BaseModel):
     task: TaskInfo
     project: AssignedProject
     settings: RenderSettings
     skip_frames: list[int] = Field(default_factory=list)  # already on the coordinator
     lease_s: int
+    payload: TaskPayload | None = None
 
 
 class ClaimResponse(BaseModel):
@@ -327,6 +364,7 @@ class OutputInfo(BaseModel):
     frame: int | None
     filename: str
     size: int
+    kind: Literal["frame", "tile"] = "frame"
     has_thumb: bool = False
     created_at: datetime
 

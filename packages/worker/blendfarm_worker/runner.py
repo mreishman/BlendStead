@@ -171,16 +171,18 @@ class BlenderExecutor:
         on_progress: Callable[[float], None],
         on_saved: Callable[[Path], None],
         wrapper: list[str] | None = None,
+        extra: dict | None = None,
+        output_name: str = "frame_####",
     ) -> tuple[Path, str]:
         out_dir = workdir / "out"
         out_dir.mkdir(parents=True, exist_ok=True)
         settings_file = workdir / "settings.json"
-        settings_file.write_text(settings.model_dump_json(), encoding="utf-8")
+        settings_file.write_text(json.dumps({**settings.model_dump(), **(extra or {})}), encoding="utf-8")
         cmd = [
             *(wrapper or []),  # e.g. xvfb-run for EEVEE on headless Linux
             *self._base(blender_cmd, blend, settings.allow_scripts),
             "--python", str(self.scripts_dir / "task_setup.py"),
-            "-o", str(out_dir / "frame_####"),
+            "-o", str(out_dir / output_name),
             "-x", "1",
             "-f", blender_frame_arg(frames),
             "--", "--settings", str(settings_file),
@@ -199,3 +201,25 @@ class BlenderExecutor:
         if code != 0:
             raise BlenderFailed(f"Blender exited with code {code}", tail)
         return out_dir, tail
+
+    def merge(
+        self,
+        blender_cmd: list[str],
+        workdir: Path,
+        spec: dict,
+        out_path: Path,
+        *,
+        cancel: threading.Event,
+    ) -> str:
+        """Stitch tiles with Blender's bundled OpenImageIO; returns the log tail."""
+        spec_file = workdir / "tiles.json"
+        spec_file.write_text(json.dumps(spec), encoding="utf-8")
+        cmd = [
+            *blender_cmd, "-b", "--factory-startup", "--python-exit-code", "1",
+            "--python", str(self.scripts_dir / "merge_tiles.py"),
+            "--", "--spec", str(spec_file), "--out", str(out_path),
+        ]
+        code, tail = run_blender(cmd, cwd=workdir, on_line=lambda _: None, cancel=cancel)
+        if code != 0 or not out_path.is_file():
+            raise BlenderFailed(f"merging tiles exited with code {code}", tail)
+        return tail

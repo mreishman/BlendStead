@@ -10,7 +10,7 @@
   <li class="job-row state-{{ job.status.value }}">
     <a class="job-name" href="/jobs/{{ job.id }}">{{ job.name }}</a>
     <span class="job-meta">
-      {{ job.engine or "Scene engine" }}, Blender {{ job.blender_version }}
+      {% if job.mode == "tiled" %}Still, frame {{ job.frame_start }}, {% endif %}{{ job.engine or "Scene engine" }}, Blender {{ job.blender_version }}
     </span>
     <span class="job-status">
       {%- if job.status.value == "running" -%}Rendering
@@ -20,7 +20,11 @@
       {%- elif job.status.value == "failed" -%}Failed
       {%- else -%}Cancelled{%- endif -%}
     </span>
+    {% if job.mode == "tiled" %}
+    <span class="job-count"><b>{{ job.tiles_done }}</b> / {{ job.tile_rows * job.tile_cols }} tiles</span>
+    {% else %}
     <span class="job-count"><b>{{ job.frames_done }}</b> / {{ job.frames_total }} frames</span>
+    {% endif %}
     <div class="mini-strip" role="img"
          aria-label="{{ job.frames_done }} of {{ job.frames_total }} frames rendered">
       {%- for seg in row.strip -%}<i class="f-{{ seg.state }}" title="{{ seg.title }}"></i>{%- endfor -%}

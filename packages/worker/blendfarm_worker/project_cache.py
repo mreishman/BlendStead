@@ -22,6 +22,12 @@ class ProjectCache:
         self.client = client
         self._lock = threading.Lock()
 
+    def cached(self) -> list[str]:
+        """Content hashes of projects ready on this worker (for scheduling affinity)."""
+        if not self.root.is_dir():
+            return []
+        return sorted(p.name for p in self.root.iterdir() if (p / READY).is_file())
+
     def ensure(self, project: AssignedProject) -> Path:
         folder = self.root / project.sha256
         marker = folder / READY

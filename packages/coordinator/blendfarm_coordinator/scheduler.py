@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import delete, update
 from sqlmodel import Session, select
 
+from blendfarm_core.frames import chunk as chunk_frames
 from blendfarm_core.schemas import (
     JobStatus,
     ProjectStatus,
@@ -43,6 +44,7 @@ def new_task(
     frames: list[int] | None = None,
     max_attempts: int = 3,
     engine: str | None = None,
+    payload_json: str | None = None,
 ) -> Task:
     return Task(
         id=uuid.uuid4().hex,
@@ -54,6 +56,7 @@ def new_task(
         blender_version=blender_version,
         settings_json=settings.model_dump_json(),
         engine=engine,
+        payload_json=payload_json,
         max_attempts=max_attempts,
         created_at=now,
     )
@@ -112,6 +115,15 @@ def claim_next(
         return None
     caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
     blocked = blocked_jobs(session, worker.id)
+    # A merge task waits until every other task of its job is done.
+    unfinished = {
+        job_id
+        for job_id in session.exec(
+            select(Task.job_id).where(
+                Task.kind != TaskKind.MERGE.value, Task.status != TaskStatus.DONE.value
+            )
+        )
+    }
     rows = [
         (task, job)
         for task, job in session.exec(
@@ -119,8 +131,17 @@ def claim_next(
                 Task.status == TaskStatus.QUEUED.value
             )
         ).all()
-        if job is None or (job.status in ACTIVE_JOB and job.id not in blocked)
+        if (job is None or (job.status in ACTIVE_JOB and job.id not in blocked))
+        and not (task.kind == TaskKind.MERGE.value and task.job_id in unfinished)
     ]
+    projects = {p.id: p.sha256 for p in session.exec(select(Project))}
+
+    def affinity(task: Task) -> int:
+        """Prefer work this worker can start without downloading anything."""
+        return (task.blender_version in caps.blender_versions) + (
+            projects.get(task.project_id) in caps.projects
+        )
+
     # Inspect tasks first (they are quick and unblock submitting), then job
     # priority, then oldest job, then frame order.
     rows = sorted(
@@ -128,6 +149,7 @@ def claim_next(
         key=lambda r: (
             r[0].kind != TaskKind.INSPECT.value,
             -(r[1].priority if r[1] else 0),
+            -affinity(r[0]),
             r[1].created_at if r[1] else r[0].created_at,
             r[0].index,
         ),
@@ -235,21 +257,94 @@ def fail_task(
     log.info("task %s attempt %d failed: %s", task.id, task.attempts, error)
 
 
-def complete_task(session: Session, task: Task, now: float, log_tail: str | None) -> None:
+def complete_task(
+    session: Session, task: Task, now: float, log_tail: str | None, target_task_s: float = 300.0
+) -> None:
     task.status = TaskStatus.DONE.value
     task.finished_at = now
     task.progress = 1.0
     task.lease_expires_at = None
     task.log_tail = log_tail
     session.add(task)
+    if task.job_id and task.kind == TaskKind.RENDER.value:
+        job = session.get(Job, task.job_id)
+        if job and job.adaptive_chunks:
+            rechunk(session, job, now, target_task_s)
     _after_task_change(session, task, now)
+
+
+ADAPTIVE_MAX_CHUNK = 200
+
+
+def rechunk(session: Session, job: Job, now: float, target_task_s: float) -> bool:
+    """Resize the job's untouched queued tasks so each takes about ``target_task_s``.
+
+    Seconds per frame come from finished tasks (including Blender start-up and
+    scene loading, which is the overhead chunking exists to spread). Only acts
+    on a change of at least 2x, so chunk sizes do not flap.
+    """
+    session.flush()
+    done = session.exec(
+        select(Task).where(Task.job_id == job.id, Task.status == TaskStatus.DONE.value,
+                           Task.kind == TaskKind.RENDER.value)
+    ).all()
+    frames_done = sum(len(json.loads(t.frames_json)) for t in done)
+    seconds = sum((t.finished_at or now) - (t.started_at or now) for t in done)
+    if not frames_done or seconds <= 0:
+        return False
+    per_frame = seconds / frames_done
+    size = max(1, min(ADAPTIVE_MAX_CHUNK, round(target_task_s / per_frame)))
+    if job.chunk_size / 2 < size < job.chunk_size * 2:
+        return False
+    untouched = session.exec(
+        select(Task).where(Task.job_id == job.id, Task.status == TaskStatus.QUEUED.value,
+                           Task.attempts == 0, Task.kind == TaskKind.RENDER.value)
+        .order_by(Task.index)
+    ).all()
+    if not untouched:
+        return False
+    frames = sorted(f for t in untouched for f in json.loads(t.frames_json))
+    template = untouched[0]
+    next_index = max(t.index for t in session.exec(select(Task).where(Task.job_id == job.id))) + 1
+    for t in untouched:
+        session.delete(t)
+    for i, part in enumerate(chunk_frames(frames, size)):
+        session.add(new_task(
+            kind=TaskKind.RENDER, project_id=job.project_id, job_id=job.id, index=next_index + i,
+            frames=part, blender_version=template.blender_version,
+            settings=RenderSettings.model_validate_json(template.settings_json),
+            max_attempts=template.max_attempts, engine=template.engine, now=now,
+        ))
+    log.info("job %s: %.1f s/frame, chunks %d -> %d frames", job.id[:8], per_frame, job.chunk_size, size)
+    job.chunk_size = size
+    session.add(job)
+    return True
+
+
+def prefetch_versions(session: Session, caps: WorkerCapabilities, manifest: BlenderManifest,
+                      extra: set[str] | None = None) -> list[str]:
+    """Blender versions this worker should download now: those queued work needs."""
+    wanted = set(extra or ())
+    wanted.update(
+        v for v in session.exec(
+            select(Task.blender_version).where(
+                Task.status.in_([TaskStatus.QUEUED.value, TaskStatus.RUNNING.value])  # type: ignore[attr-defined]
+            ).distinct()
+        )
+    )
+    return sorted(
+        v for v in wanted
+        if v not in caps.blender_versions and manifest.has_build(v, caps.os, caps.arch)
+    )
 
 
 def frames_present(session: Session, job_id: str, frames: list[int]) -> set[int]:
     if not frames:
         return set()
     rows = session.exec(
-        select(Output.frame).where(Output.job_id == job_id, Output.frame.in_(frames))  # type: ignore[union-attr]
+        select(Output.frame).where(
+            Output.job_id == job_id, Output.kind == "frame", Output.frame.in_(frames)  # type: ignore[union-attr]
+        )
     ).all()
     return {f for f in rows if f is not None}
 

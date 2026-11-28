@@ -176,6 +176,17 @@ class FarmClient:
                 return project
             time.sleep(poll)
 
+    def download(self, path: str, dest: Path, sha256: str | None = None,
+                 on_progress: ProgressFn | None = None) -> Path:
+        """Download a coordinator path (e.g. /api/blender/cache/...) with resume and checksum."""
+        return download(self._http, path, dest, sha256=sha256, headers=self._auth, on_progress=on_progress)
+
+    def download_output(self, job_id: str, output_id: str, dest: Path) -> Path:
+        return download(self._http, f"/api/jobs/{job_id}/outputs/{output_id}", dest, headers=self._auth)
+
+    def prefetch_blender(self, version: str) -> str:
+        return self._request("POST", "/api/blender/prefetch", json={"version": version})["version"]
+
     def download_project(self, project_id: str, dest: Path, sha256: str | None = None) -> Path:
         return download(
             self._http, f"/api/projects/{project_id}/archive", dest, sha256=sha256,

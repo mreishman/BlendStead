@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from blendfarm_core.client import FarmClient
+from blendfarm_core.client import FarmAPIError, FarmClient
 from blendfarm_core.download import ChecksumError, download
 from blendfarm_core.net import USER_AGENT, is_allowed_blender_url, ssl_context
 from blendfarm_core.paths import long_path
@@ -141,7 +141,8 @@ class BlenderManager:
         )
         try:
             for url in urls:
-                if not is_allowed_blender_url(url):
+                lan = url.startswith("/api/blender/cache/")  # the coordinator's verified copy
+                if not lan and not is_allowed_blender_url(url):
                     errors.append(f"{url}: host not in the allowed Blender sources")
                     continue
                 log.info("downloading %s (%s)", url, f"{size / 1e6:.0f} MB" if size else "size unknown")
@@ -153,8 +154,10 @@ class BlenderManager:
                         log.info("  %s: %d%%", filename, 100 * done // total)
 
                 try:
+                    if lan:
+                        return self.client.download(url, dest, sha256=sha256, on_progress=progress)
                     return download(http, url, dest, sha256=sha256, on_progress=progress)
-                except (httpx.HTTPError, ChecksumError) as exc:
+                except (httpx.HTTPError, ChecksumError, FarmAPIError) as exc:
                     log.warning("download from %s failed: %s", url, exc)
                     errors.append(f"{url}: {exc}")
         finally:

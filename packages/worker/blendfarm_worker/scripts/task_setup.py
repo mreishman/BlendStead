@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
-from bf_common import arg, set_engine, setup_cycles_device  # noqa: E402
+from bf_common import arg, set_engine, set_output_format, setup_cycles_device  # noqa: E402
 
 
 def main():
@@ -29,7 +29,25 @@ def main():
     if settings.get("resolution_pct"):
         render.resolution_percentage = settings["resolution_pct"]
 
-    render.image_settings.file_format = settings.get("output_format") or "PNG"
+    tile = settings.get("tile")
+    if tile:
+        # Render only this tile (plus margin). The quarter-pixel nudge keeps
+        # Blender's float border from rounding onto the neighbouring pixel.
+        width, height = tile["width"], tile["height"]
+        x0, y0, x1, y1 = tile["render_rect"]
+        render.use_border = True
+        render.use_crop_to_border = True
+        render.border_min_x = (x0 + 0.25) / width
+        render.border_max_x = min(1.0, (x1 + 0.25) / width)
+        render.border_min_y = (y0 + 0.25) / height
+        render.border_max_y = min(1.0, (y1 + 0.25) / height)
+        # Compositor effects (glare, blur) are not pixel-local: they would seam.
+        render.use_compositing = False
+        if render.engine == "CYCLES":
+            scene.cycles.use_animated_seed = False  # same noise pattern in every tile
+        print(f"BLENDFARM tile r{tile['row']} c{tile['col']} pixels {x0},{y0}-{x1},{y1} of {width}x{height}")
+
+    set_output_format(render.image_settings, settings.get("output_format") or "PNG")
     render.use_file_extension = True
     render.use_overwrite = True
     render.use_placeholder = False

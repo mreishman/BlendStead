@@ -145,6 +145,26 @@ td.actions-cell .row-actions { flex-wrap: nowrap; }
 @keyframes develop { from { opacity: 0; filter: brightness(1.8) saturate(0); } to { opacity: 1; filter: none; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
+/* Tiled stills: tiles laid out where they belong in the frame. */
+.tile-grid { display: flex; flex-direction: column; gap: 3px; aspect-ratio: var(--aspect); max-width: min(100%, 960px); }
+.tile-row { display: flex; gap: 3px; min-height: 0; }
+.tile { position: relative; overflow: hidden; background: #171a1e; box-shadow: inset 0 0 0 1px var(--line); border-radius: 2px; }
+.tile.f-queued { background: repeating-linear-gradient(135deg, #1b1f23 0 6px, #20252a 6px 12px); }
+.tile.f-running { box-shadow: inset 0 0 0 2px var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+.tile.f-failed { box-shadow: inset 0 0 0 2px var(--fail); }
+/* The thumbnail includes the margin; scale and shift it so only the kept area shows. */
+.tile img {
+  position: absolute; max-width: none;
+  width: calc(100% * var(--rw) / var(--w)); height: calc(100% * var(--rh) / var(--h));
+  left: calc(-100% * var(--crop-left) / var(--w)); top: calc(-100% * var(--crop-top) / var(--h));
+}
+.tile img:not(.seen) { animation: develop 0.6s ease-out; }
+.final-frame { display: block; max-width: min(100%, 960px); aspect-ratio: var(--aspect); background: #171a1e; border-radius: 2px; overflow: hidden; }
+.final-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mode-choice { border: 0; padding: 0; margin: 0 0 1rem; }
+.mode-choice legend { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.25rem; }
+.mode-choice label.check { margin: 0.35rem 0; }
+
 /* ---------------------------------------------------------------- tables */
 table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 th, td { text-align: left; padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }

@@ -15,6 +15,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
 
 import httpx
 
@@ -42,6 +43,9 @@ from .runner import BlenderExecutor, BlenderFailed, TaskCancelled
 log = logging.getLogger("blendfarm.worker")
 
 MAX_BACKOFF_S = 30.0
+# How long to keep retrying an upload or report through a coordinator outage
+# (a restart, a network blip) before giving the work up.
+RETRY_FOR_S = 300.0
 
 
 class AuthError(RuntimeError):
@@ -53,6 +57,7 @@ class EngineUnavailable(RuntimeError):
 
 
 Prober = Callable[[list[str], str], tuple[ProbeResult, bool]]
+T = TypeVar("T")
 
 
 class WorkerAgent:
@@ -84,6 +89,7 @@ class WorkerAgent:
         )
         self.probes: dict[str, ProbeResult] = {}
         self._pending_probe: ProbeResult | None = None  # sent with the next heartbeat
+        self._prefetching: set[str] = set()
 
         self.worker_id: str | None = config.load_worker_id()
         self.interval_s: float = 10.0
@@ -125,6 +131,7 @@ class WorkerAgent:
                     free_disk_gb=free_disk_gb(self.config.state_dir),
                     blender_versions=installed_versions(self.config.blender_dir),
                     probe=self._pending_probe,
+                    projects=self.projects.cached() if hasattr(self.projects, "cached") else None,
                 ),
             )
         except FarmAPIError as exc:
@@ -135,6 +142,8 @@ class WorkerAgent:
             raise
         self.interval_s = resp.heartbeat_interval_s
         self._pending_probe = None
+        for version in resp.prefetch:
+            self.start_prefetch(version)
         for command in resp.commands:
             self.handle(command)
         return resp.commands
@@ -155,6 +164,24 @@ class WorkerAgent:
             if self.current_task_id:
                 log.info("coordinator cancelled task %s", self.current_task_id)
                 self.cancel_event.set()
+
+    def start_prefetch(self, version: str) -> None:
+        """Download (and probe) a Blender version in the background, ahead of the task."""
+        installed = getattr(self.blender, "installed", None)
+        if installed is None or version in self._prefetching or installed(version):
+            return
+        self._prefetching.add(version)
+
+        def work() -> None:
+            try:
+                log.info("pre-fetching Blender %s", version)
+                self.probe(version, self.blender.ensure(version))
+            except Exception:
+                log.exception("pre-fetching Blender %s failed", version)
+            finally:
+                self._prefetching.discard(version)
+
+        threading.Thread(target=work, name=f"prefetch {version}", daemon=True).start()
 
     # ------------------------------------------------------------------ probe
     def probe(self, version: str, blender_cmd: list[str]) -> ProbeResult:
@@ -204,6 +231,11 @@ class WorkerAgent:
             if task.engine and task.engine not in probe.engines:
                 reason = probe.errors.get(task.engine, "failed the capability probe")
                 raise EngineUnavailable(f"{task.engine} does not work on this worker: {reason}")
+            if task.kind is TaskKind.MERGE:
+                log_tail = self._merge(a, blender_cmd, workdir)
+                self._report(task.id, TaskComplete(worker_id=self.worker_id, log_tail=log_tail))
+                log.info("task %s done", task.id[:8])
+                return
             blend = self.projects.ensure(a.project)
             if task.kind is TaskKind.INSPECT:
                 result, log_tail = self.executor.inspect(
@@ -240,17 +272,21 @@ class WorkerAgent:
         wrapper: list[str] | None = None,
     ) -> str | None:
         assert self.worker_id is not None
-        skip = set(a.skip_frames)
+        tile = a.payload.tile if a.payload else None
+        skip = set() if tile else set(a.skip_frames)
         frames = [f for f in a.task.frames if f not in skip]
         if not frames:
             log.info("all frames already rendered")
             return None
+        extra = {"tile": tile.model_dump()} if tile else None
+        output_name = f"tile_r{tile.row}_c{tile.col}_####" if tile else "frame_####"
         uploaded: set[str] = set()
 
         def upload(path: Path) -> None:
             # Uploaded as soon as Blender saves it, so a crash later keeps this frame.
             if path.name not in uploaded and path.is_file():
-                self.client.upload_output(a.task.id, self.worker_id, path)  # type: ignore[arg-type]
+                self._retry(f"uploading {path.name}",
+                            lambda: self.client.upload_output(a.task.id, self.worker_id, path))  # type: ignore[arg-type]
                 uploaded.add(path.name)
 
         def progress(value: float) -> None:
@@ -259,22 +295,72 @@ class WorkerAgent:
         out_dir, tail = self.executor.render(
             blender_cmd, blend, workdir, frames, a.settings,
             cancel=self.cancel_event, on_progress=progress, on_saved=upload, wrapper=wrapper,
+            extra=extra, output_name=output_name,
         )
-        for path in sorted(out_dir.glob("frame_*")):  # anything saved without a "Saved:" line
+        for path in sorted(out_dir.iterdir()):  # anything saved without a "Saved:" line
             upload(path)
         return tail
 
+    def _merge(self, a: TaskAssignment, blender_cmd: list[str], workdir: Path) -> str:
+        assert self.worker_id is not None and a.payload is not None and a.task.job_id
+        tiles = a.payload.tiles
+        if not tiles:
+            raise RuntimeError("merge task without tiles")
+        tile_dir = workdir / "tiles"
+        tile_dir.mkdir(parents=True, exist_ok=True)
+        spec_tiles = []
+        for i, tile in enumerate(tiles):
+            assert tile.output_id and tile.filename
+            path = self._retry(
+                f"downloading {tile.filename}",
+                lambda tile=tile: self.client.download_output(a.task.job_id, tile.output_id, tile_dir / tile.filename),
+            )
+            spec_tiles.append({"path": str(path), "rect": tile.rect, "render_rect": tile.render_rect})
+            self.progress = round(0.5 * (i + 1) / len(tiles), 4)
+        ext = Path(tiles[0].filename).suffix
+        frame = a.payload.frame if a.payload.frame is not None else a.task.frames[0]
+        out_path = workdir / "out" / f"frame_{frame:04d}{ext}"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tail = self.executor.merge(
+            blender_cmd, workdir,
+            {"width": tiles[0].width, "height": tiles[0].height, "tiles": spec_tiles},
+            out_path, cancel=self.cancel_event,
+        )
+        self._retry(f"uploading {out_path.name}",
+                    lambda: self.client.upload_output(a.task.id, self.worker_id, out_path))  # type: ignore[arg-type]
+        return tail
+
+    def _retry(self, what: str, fn: Callable[[], T]) -> T:
+        """Run ``fn``, retrying connection errors, timeouts and 5xx answers for a while.
+
+        A finished render is worth waiting for: giving up would throw it away.
+        """
+        delay, deadline = 1.0, time.monotonic() + RETRY_FOR_S
+        while True:
+            try:
+                return fn()
+            except FarmAPIError as exc:
+                if exc.status_code < 500:
+                    raise
+                error: Exception = exc
+            except httpx.TransportError as exc:
+                error = exc
+            if self.cancel_event.is_set() or time.monotonic() + delay > deadline:
+                raise error
+            log.warning("%s: %s; retrying in %.0f s", what, error, delay)
+            self._sleep(delay)
+            delay = min(delay * 2, MAX_BACKOFF_S)
+
     def _report(self, task_id: str, body: TaskComplete) -> None:
-        info = self.client.complete_task(task_id, body)
+        info = self._retry("reporting the task done", lambda: self.client.complete_task(task_id, body))
         if info.status.value != "done":
             log.warning("coordinator did not accept task %s as done: %s", task_id[:8], info.error)
 
     def _report_failure(self, task_id: str, error: str, log_tail: str | None) -> None:
         log.error("task %s failed: %s", task_id[:8], error)
+        body = TaskFail(worker_id=self.worker_id or "", error=error[:4000], log_tail=log_tail)
         try:
-            self.client.fail_task(
-                task_id, TaskFail(worker_id=self.worker_id or "", error=error[:4000], log_tail=log_tail)
-            )
+            self._retry("reporting the failure", lambda: self.client.fail_task(task_id, body))
         except (FarmAPIError, httpx.HTTPError) as exc:
             log.warning("could not report the failure: %s", exc)
 

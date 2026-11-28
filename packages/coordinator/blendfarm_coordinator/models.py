@@ -75,6 +75,10 @@ class Job(SQLModel, table=True):
     chunk_size: int
     settings_json: str  # RenderSettings
     engine: str | None = None  # CYCLES / EEVEE / WORKBENCH that will render
+    mode: str = "animation"  # animation | tiled
+    adaptive_chunks: bool = False
+    tile_rows: int = 0
+    tile_cols: int = 0
     max_attempts: int = 3
     error: str | None = None
     created_at: float
@@ -94,6 +98,7 @@ class Task(SQLModel, table=True):
     blender_version: str
     settings_json: str  # RenderSettings
     engine: str | None = None  # CYCLES / EEVEE / WORKBENCH; None for inspect tasks
+    payload_json: str | None = None  # TaskPayload: tile rectangle, or tiles to merge
     status: str = Field(default="queued", index=True)
     worker_id: str | None = None
     lease_expires_at: float | None = None
@@ -117,6 +122,7 @@ class Output(SQLModel, table=True):
     filename: str
     path: str  # relative to results_dir
     size: int
+    kind: str = "frame"  # frame | tile
     thumb_path: str | None = None  # small JPEG, relative to results_dir
     created_at: float
 

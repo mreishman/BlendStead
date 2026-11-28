@@ -4,10 +4,17 @@ Understands the command lines BlenderExecutor builds:
   ... -b --disable-autoexec scene.blend --python-exit-code 1 --python inspect_scene.py -- --out x.json
   ... -b --disable-autoexec scene.blend --python-exit-code 1 --python task_setup.py
       -o /out/frame_#### -x 1 -f 1..3,5 -- --settings s.json
+  ... -b --factory-startup --python-exit-code 1 --python merge_tiles.py -- --spec t.json --out f.png
+      (runs the real merge script)
+
+Tiles are real PNGs whose pixel colour encodes its position in the full image
+(R = x mod 256, G = y-from-top mod 256), so a stitched image can be checked
+pixel by pixel.
 
 Environment knobs:
   FAKE_BLENDER_FAIL_FRAME=N  exit with code 1 when reaching frame N
   FAKE_BLENDER_FRAMES=a-b     frame range reported by inspection (default 1-7)
+  FAKE_BLENDER_RES=WxH        resolution reported by inspection (default 64x36)
 """
 
 import json
@@ -31,25 +38,49 @@ def parse_frames(spec):
     return frames
 
 
+def position_image(width, height, rect, full_height):
+    """Image of rect (Blender coords, bottom-left origin) whose colours encode global position."""
+    from PIL import Image
+
+    x0, y0, x1, y1 = rect
+    img = Image.new("RGB", (x1 - x0, y1 - y0))
+    top = full_height - y1
+    img.putdata([((x0 + x) % 256, (top + y) % 256, 77) for y in range(y1 - y0) for x in range(x1 - x0)])
+    return img
+
+
+def merge(script):
+    """Run the real merge_tiles.py (OpenImageIO is a dev dependency), as Blender would."""
+    import runpy
+
+    runpy.run_path(script, run_name="__main__")
+    return 0
+
+
 def main():
     argv = sys.argv[1:]
     blender_args = argv[: argv.index("--")] if "--" in argv else argv
     script_args = argv[argv.index("--") + 1 :] if "--" in argv else []
     script = Path(after(blender_args, "--python")).name
+    print("Blender 4.5.9 (fake)")
+    if script == "merge_tiles.py":
+        return merge(after(blender_args, "--python"))
+
     blend = blender_args[blender_args.index("-b") + 2]
     if not Path(blend).is_file():
         print(f"Error: cannot read file '{blend}'")
         return 1
-    print("Blender 4.5.9 (fake)")
 
     if script == "inspect_scene.py":
         start, end = map(int, os.environ.get("FAKE_BLENDER_FRAMES", "1-7").split("-"))
+        rx, ry = map(int, os.environ.get("FAKE_BLENDER_RES", "64x36").split("x"))
         result = {
             "blender_version": "4.5.9", "scene": "Scene", "scenes": ["Scene"],
             "engine": "CYCLES", "frame_start": start, "frame_end": end, "frame_step": 1,
-            "fps": 24.0, "resolution_x": 64, "resolution_y": 36, "resolution_percentage": 100,
+            "fps": 24.0, "resolution_x": rx, "resolution_y": ry, "resolution_percentage": 100,
             "samples": 2, "output_format": "PNG", "camera": "Camera",
             "view_layers": ["ViewLayer"], "missing_files": [], "absolute_paths": [],
+            "frame_current": start, "uses_compositor": False,
         }
         Path(after(script_args, "--out")).write_text(json.dumps(result))
         return 0
@@ -60,6 +91,7 @@ def main():
     print(f"BLENDFARM engine=CYCLES device=CPU format={fmt}")
     pattern = after(blender_args, "-o")
     fail_at = os.environ.get("FAKE_BLENDER_FAIL_FRAME")
+    tile = settings.get("tile")
     for frame in parse_frames(after(blender_args, "-f")):
         if fail_at and int(fail_at) == frame:
             print(f"Fra:{frame} Mem:1M | Error: simulated crash")
@@ -67,7 +99,10 @@ def main():
         print(f"Fra:{frame} Mem:1M | Sample 1/2")
         print(f"Fra:{frame} Mem:1M | Sample 2/2")
         path = Path(pattern.replace("####", f"{frame:04d}") + ext)
-        path.write_bytes(b"\x89PNG fake frame %d" % frame)
+        if tile:
+            position_image(tile["width"], tile["height"], tile["render_rect"], tile["height"]).save(path, "PNG")
+        else:
+            path.write_bytes(b"\x89PNG fake frame %d" % frame)
         print(f"Saved: '{path}'")
         print(" Time: 00:00.01 (Saving: 00:00.00)")
     return 0

@@ -20,6 +20,7 @@ from blendfarm_core.schemas import (
     TaskFail,
     TaskInfo,
     TaskKind,
+    TaskPayload,
     TaskStatus,
 )
 
@@ -68,12 +69,14 @@ async def upload_output(
     session: Session = Depends(get_session),
 ) -> OutputInfo:
     task = _owned_running(session, task_id, worker_id)
-    if task.kind != TaskKind.RENDER.value or not task.job_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "only render tasks have outputs")
+    if task.kind not in (TaskKind.RENDER.value, TaskKind.MERGE.value) or not task.job_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "only render and merge tasks have outputs")
     if not OUTPUT_NAME_RE.match(filename):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid output file name")
+    payload = TaskPayload.model_validate_json(task.payload_json) if task.payload_json else None
+    is_tile = bool(payload and payload.tile)
     m = FRAME_RE.search(filename)
-    frame = int(m.group(1)) if m else None
+    frame = None if is_tile else (int(m.group(1)) if m else None)
 
     rel = f"{task.job_id}/frames/{filename}"
     dest = settings(request).results_dir / rel
@@ -98,7 +101,8 @@ async def upload_output(
     if out is None:
         out = Output(
             id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
-            filename=filename, path=rel, size=size, created_at=now(request),
+            filename=filename, path=rel, size=size, kind="tile" if is_tile else "frame",
+            created_at=now(request),
         )
     else:
         out.task_id, out.size, out.created_at = task.id, size, now(request)
@@ -129,13 +133,21 @@ def complete(
             project.error = None
             session.add(project)
             complete_task(session, task, t, log_tail)
+    elif task.payload_json and TaskPayload.model_validate_json(task.payload_json).tile:
+        has_tile = session.exec(
+            select(Output).where(Output.task_id == task.id, Output.kind == "tile")
+        ).first()
+        if has_tile is None:
+            fail_task(session, task, "finished without uploading its tile", t, log_tail)
+        else:
+            complete_task(session, task, t, log_tail, settings(request).target_task_s)
     else:
         frames = json.loads(task.frames_json)
         missing = sorted(set(frames) - frames_present(session, task.job_id or "", frames))
         if missing:
             fail_task(session, task, f"finished without frames {missing[:20]}", t, log_tail)
         else:
-            complete_task(session, task, t, log_tail)
+            complete_task(session, task, t, log_tail, settings(request).target_task_s)
     session.commit()
     session.refresh(task)
     return task_info(task)

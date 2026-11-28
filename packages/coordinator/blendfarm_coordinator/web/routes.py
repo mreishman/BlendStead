@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlmodel import Session, select
 
 from blendfarm_core.frames import frame_list
-from blendfarm_core.schemas import JobInfo, OutputInfo, TaskInfo, TaskStatus
+from blendfarm_core.schemas import JobInfo, OutputInfo, TaskInfo, TaskKind, TaskPayload, TaskStatus
 
 from .. import __version__
 from ..api.workers import to_info as worker_info
@@ -144,9 +144,15 @@ def _jobs_ctx(session: Session) -> dict:
     jobs = []
     for job in session.exec(select(Job).order_by(Job.created_at.desc()).limit(200)):  # type: ignore[attr-defined]
         info = job_info(session, job)
-        tasks = [task_info(t) for t in session.exec(select(Task).where(Task.job_id == job.id))]
-        outs = [output_info(o) for o in session.exec(select(Output).where(Output.job_id == job.id))]
-        jobs.append({"job": info, "strip": strip(frame_cells(info, tasks, outs))})
+        tasks = [task_info(t) for t in session.exec(select(Task).where(Task.job_id == job.id).order_by(Task.index))]
+        if info.mode == "tiled":
+            segments = [{"state": t.status.value,
+                         "title": ("Stitching" if t.kind is TaskKind.MERGE else f"Tile {t.index + 1}") + f": {t.status.value}"}
+                        for t in tasks]
+        else:
+            outs = [output_info(o) for o in session.exec(select(Output).where(Output.job_id == job.id))]
+            segments = strip(frame_cells(info, tasks, outs))
+        jobs.append({"job": info, "strip": segments})
     return {"jobs": jobs}
 
 
@@ -163,7 +169,24 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
     if insp and insp.resolution_x and insp.resolution_y:
         aspect = f"{insp.resolution_x} / {insp.resolution_y}"
     names = {w.id: w.name for w in session.exec(select(Worker))}
+    tile_rows, final = [], None
+    if info.mode == "tiled":
+        by_task = {o.task_id: o for o in outs if o.kind == "tile"}
+        final = next((o for o in outs if o.kind == "frame"), None)
+        raw = session.exec(select(Task).where(Task.job_id == job_id, Task.kind == TaskKind.RENDER.value)).all()
+        grid: dict[int, list] = {}
+        for t in raw:
+            tile = TaskPayload.model_validate_json(t.payload_json or "{}").tile
+            if tile:
+                grid.setdefault(tile.row, []).append({
+                    "tile": tile, "state": TaskStatus(t.status), "output": by_task.get(t.id),
+                    "w": tile.rect[2] - tile.rect[0], "h": tile.rect[3] - tile.rect[1],
+                })
+        # Row 0 is the bottom of the image; show the top row first.
+        tile_rows = [sorted(grid[r], key=lambda c: c["tile"].col) for r in sorted(grid, reverse=True)]
     return {
+        "tile_rows": tile_rows,
+        "final": final,
         "job": info,
         "tasks": tasks,
         "cells": frame_cells(info, tasks, outs),

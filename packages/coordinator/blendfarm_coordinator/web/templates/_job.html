@@ -10,7 +10,8 @@
         {%- elif job.status.value == "failed" -%}Failed: {{ job.error }}
         {%- else -%}Cancelled{%- endif -%}
       </span>
-      <span>{{ job.frames_done }} of {{ job.frames_total }} frames</span>
+      {% if job.mode == "tiled" %}<span>{{ job.tiles_done }} of {{ job.tile_rows * job.tile_cols }} tiles{% if job.frames_done %}, stitched{% endif %}</span>
+      {% else %}<span>{{ job.frames_done }} of {{ job.frames_total }} frames</span>{% endif %}
       {% if job.started_at %}<span>{{ duration(job.started_at, job.finished_at) }} elapsed</span>{% endif %}
     </p>
   </div>
@@ -28,13 +29,44 @@
 
 <dl class="facts">
   <div><dt>File</dt><dd>{{ job.project_filename }}</dd></div>
+  {% if job.mode == "tiled" %}
+  <div><dt>Frame</dt><dd>{{ job.frame_start }}, {{ job.tile_rows }} × {{ job.tile_cols }} tiles</dd></div>
+  {% else %}
   <div><dt>Frames</dt><dd>{{ job.frame_start }}–{{ job.frame_end }}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
+  {% endif %}
   <div><dt>Engine</dt><dd>{{ job.engine or "Scene setting" }}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
   <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
   <div><dt>Output</dt><dd>{{ job.settings.output_format }}{% if job.settings.resolution_pct %} at {{ job.settings.resolution_pct }}%{% endif %}</dd></div>
-  <div><dt>Chunks</dt><dd>{{ job.chunk_size }} frames each</dd></div>
+  {% if job.mode != "tiled" %}<div><dt>Chunks</dt><dd>{{ job.chunk_size }} frames each{% if job.adaptive_chunks %}, sized from render time{% endif %}</dd></div>{% endif %}
 </dl>
 
+{% if job.mode == "tiled" %}
+<h2 class="section-title">{% if final %}Frame {{ job.frame_start }}{% else %}Tiles of frame {{ job.frame_start }}{% endif %}</h2>
+{% if final %}
+<a class="final-frame" href="/api/jobs/{{ job.id }}/outputs/{{ final.id }}" target="_blank" rel="noopener"
+   style="--aspect: {{ aspect }}" title="Open the full-size frame ({{ final.size | size }})">
+  {% if final.has_thumb %}<img src="/api/jobs/{{ job.id }}/outputs/{{ final.id }}/thumb" alt="Stitched frame {{ job.frame_start }}">
+  {% else %}<span class="no-preview">{{ final.filename }}</span>{% endif %}
+</a>
+{% else %}
+<div class="tile-grid" style="--aspect: {{ aspect }}">
+  {% for row in tile_rows %}
+  <div class="tile-row" style="flex: {{ row[0].h }}">
+    {% for cell in row %}
+    <div class="tile f-{{ cell.state.value }}" style="flex: {{ cell.w }}"
+         title="Tile {{ cell.tile.row }},{{ cell.tile.col }}: {{ cell.state.value }}">
+      {% if cell.output and cell.output.has_thumb %}
+      <img src="/api/jobs/{{ job.id }}/outputs/{{ cell.output.id }}/thumb" alt="" decoding="async"
+           style="--crop-left: {{ cell.tile.rect[0] - cell.tile.render_rect[0] }}; --crop-top: {{ cell.tile.render_rect[3] - cell.tile.rect[3] }}; --rw: {{ cell.tile.render_rect[2] - cell.tile.render_rect[0] }}; --rh: {{ cell.tile.render_rect[3] - cell.tile.render_rect[1] }}; --w: {{ cell.w }}; --h: {{ cell.h }}">
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<p class="hint">Each tile renders with a margin of extra pixels so the denoiser sees past its edges; the margins are cropped when the tiles are stitched.</p>
+{% endif %}
+{% else %}
 <h2 class="section-title">Frames</h2>
 <ol class="frame-strip" style="--aspect: {{ aspect }}">
   {% for cell in cells %}
@@ -54,15 +86,17 @@
   {% endfor %}
 </ol>
 
-<h2 class="section-title">Chunks</h2>
+{% endif %}
+
+<h2 class="section-title">{% if job.mode == "tiled" %}Tasks{% else %}Chunks{% endif %}</h2>
 <table class="tasks">
   <thead>
-    <tr><th scope="col">Frames</th><th scope="col">Status</th><th scope="col">Worker</th><th scope="col">Tries</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Log</span></th></tr>
+    <tr><th scope="col">{% if job.mode == "tiled" %}Task{% else %}Frames{% endif %}</th><th scope="col">Status</th><th scope="col">Worker</th><th scope="col">Tries</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Log</span></th></tr>
   </thead>
   <tbody>
   {% for t in tasks %}
     <tr class="state-{{ t.status.value }}">
-      <td class="num">{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}</td>
+      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}</td>
       <td>
         <span class="dot f-{{ t.status.value }}" aria-hidden="true"></span>
         {%- if t.status.value == "running" %} Rendering{% if t.progress %} {{ (t.progress * 100) | round | int }}%{% endif %}

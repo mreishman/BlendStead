@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from blendfarm_core.schemas import VERSION_PATTERN, ArchName, BlenderBuild, OSName
@@ -26,9 +28,38 @@ async def resolve(
 ) -> BlenderBuild:
     """Exact build, checksum and download URLs for a version (``4.5`` → newest 4.5.x)."""
     try:
-        return await run_in_threadpool(manifest(request).resolve, version, os, arch)
+        build = await run_in_threadpool(manifest(request).resolve, version, os, arch)
     except ManifestError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return build.model_copy(update={"urls": request.app.state.blender_cache.urls_for(build)})
+
+
+@router.get("/cache/{filename}")
+def cached_build(filename: str, request: Request) -> FileResponse:
+    """A Blender build the coordinator has already downloaded and verified (supports Range)."""
+    cache = request.app.state.blender_cache
+    try:
+        path = cache.path(filename)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if not path.is_file() or not (path.parent / f"{filename}.sha256").is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not cached")
+    return FileResponse(path, media_type="application/octet-stream", filename=filename)
+
+
+class PrefetchRequest(BaseModel):
+    version: str = Field(pattern=VERSION_PATTERN)
+
+
+@router.post("/prefetch")
+async def prefetch(body: PrefetchRequest, request: Request) -> dict:
+    """Ask every worker to download this Blender version now (``4.5`` = newest 4.5.x)."""
+    try:
+        exact = await run_in_threadpool(manifest(request).pick_version, body.version)
+    except ManifestError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    request.app.state.prefetch.add(exact)
+    return {"version": exact}
 
 
 @router.get("/versions")

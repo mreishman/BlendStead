@@ -56,3 +56,21 @@ def setup_cycles_device(scene, allow_gpu=True):
     prefs.compute_device_type = "NONE"
     scene.cycles.device = "CPU"
     return None, []
+
+
+def set_output_format(image_settings, fmt):
+    """Set the file format the same way on Blender 4.x and 5.x.
+
+    Blender 5 picks multilayer EXR through media_type; once that is
+    MULTI_LAYER_IMAGE, OPEN_EXR_MULTILAYER is the only file format allowed.
+    """
+    has_media_type = hasattr(image_settings, "media_type")
+    if fmt == "OPEN_EXR_MULTILAYER":
+        if has_media_type:
+            image_settings.media_type = "MULTI_LAYER_IMAGE"
+        if image_settings.file_format != "OPEN_EXR_MULTILAYER":
+            image_settings.file_format = "OPEN_EXR_MULTILAYER"
+        return
+    if has_media_type:
+        image_settings.media_type = "IMAGE"
+    image_settings.file_format = fmt

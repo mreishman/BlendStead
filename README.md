@@ -2,7 +2,7 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Phase 3 (dashboard and multi-worker).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and start the render. Workers find the coordinator on the LAN, download the right Blender version, test which engines work on their hardware, and render frame chunks. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there.
+**Status: Phase 4 (tiles and speed).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there.
 
 ## Layout
 
@@ -49,6 +49,17 @@ uv run blendfarm-worker --token <token>
 The worker finds the coordinator on the LAN by itself (mDNS). If it can't, for example on a network that blocks multicast, give the address with `--coordinator http://<coordinator-ip>:8420`. `BLENDFARM_URL` and `BLENDFARM_TOKEN` environment variables work in place of the flags, and `--blender-dir` chooses where Blender builds are kept. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections. The coordinator's `--no-mdns` turns advertising off.
 
 Open the dashboard at `http://<coordinator>:8420/` and log in with the token.
+
+### Tiled stills
+
+Choose "One still frame, split into tiles" on the render form, or pass `tiles="4x4"` (and optionally `frame=`) in `JobCreate`. This is for Cycles only. Each tile renders with a 32 px margin so the denoiser sees past its edges; a merge task crops the margins and stitches the tiles. Scenes that rely on the compositor (glare, blur) render without it in this mode.
+
+### Speed
+
+- **Chunk size:** when you leave it empty, the farm starts with 5 frames per chunk. It then resizes the remaining chunks to about 5 minutes each, based on measured render time.
+- **Pre-fetching Blender:** as soon as a job is queued, workers that lack its Blender version start downloading it. `POST /api/blender/prefetch {"version": "4.5"}` does this for every worker.
+- **LAN copy of Blender:** the coordinator keeps its own verified copy of each Blender build that a worker asks for. Later workers download it over the LAN, still with the same checksum check.
+- **Work order:** a worker that already has a job's project or Blender version gets that job's work first, among jobs of equal priority.
 
 ### What workers check
 
