@@ -170,12 +170,14 @@ class BlenderExecutor:
         cancel: threading.Event,
         on_progress: Callable[[float], None],
         on_saved: Callable[[Path], None],
+        wrapper: list[str] | None = None,
     ) -> tuple[Path, str]:
         out_dir = workdir / "out"
         out_dir.mkdir(parents=True, exist_ok=True)
         settings_file = workdir / "settings.json"
         settings_file.write_text(settings.model_dump_json(), encoding="utf-8")
         cmd = [
+            *(wrapper or []),  # e.g. xvfb-run for EEVEE on headless Linux
             *self._base(blender_cmd, blend, settings.allow_scripts),
             "--python", str(self.scripts_dir / "task_setup.py"),
             "-o", str(out_dir / "frame_####"),

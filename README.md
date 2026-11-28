@@ -2,7 +2,7 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Phase 2 (rendering).** Upload a `.blend` or `.zip`, and workers download the right Blender version themselves, inspect the scene, render frame chunks and upload each frame. You then download the frames as a zip. The web dashboard arrives in Phase 3.
+**Status: Phase 3 (dashboard and multi-worker).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and start the render. Workers find the coordinator on the LAN, download the right Blender version, test which engines work on their hardware, and render frame chunks. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there.
 
 ## Layout
 
@@ -43,22 +43,24 @@ uv run blendfarm-coordinator --show-token
 On each worker machine (or the same machine):
 
 ```powershell
-uv run blendfarm-worker --coordinator http://<coordinator-ip>:8420 --token <token>
+uv run blendfarm-worker --token <token>
 ```
 
-`BLENDFARM_URL` and `BLENDFARM_TOKEN` environment variables work in place of the flags. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections.
+The worker finds the coordinator on the LAN by itself (mDNS). If it can't, for example on a network that blocks multicast, give the address with `--coordinator http://<coordinator-ip>:8420`. `BLENDFARM_URL` and `BLENDFARM_TOKEN` environment variables work in place of the flags, and `--blender-dir` chooses where Blender builds are kept. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections. The coordinator's `--no-mdns` turns advertising off.
 
-To list workers:
+Open the dashboard at `http://<coordinator>:8420/` and log in with the token.
 
-```powershell
-Invoke-RestMethod http://localhost:8420/api/workers -Headers @{Authorization = "Bearer <token>"}
-```
+### What workers check
+
+After installing a Blender version, a worker renders a 32×32 test image with Cycles, EEVEE and Workbench, each in its own Blender process. The results show on the Workers page. Jobs for an engine that failed the check go to other workers, and Cycles uses the first GPU backend that works (OptiX, CUDA, HIP, Metal, oneAPI). On Linux without a working GPU display, EEVEE is retried under `xvfb-run` when it is installed.
+
+A worker that fails 2 chunks of the same job gets no more chunks of that job. "Retry failed frames" clears that.
 
 The API docs are at `http://<coordinator>:8420/docs`.
 
 ## Render a file
 
-There's no CLI or dashboard yet, so use the Python client. Save this as `render.py` and run it with `uv run python render.py`:
+The dashboard is the easy way. From a script, use the Python client. Save this as `render.py` and run it with `uv run python render.py`:
 
 ```python
 from pathlib import Path

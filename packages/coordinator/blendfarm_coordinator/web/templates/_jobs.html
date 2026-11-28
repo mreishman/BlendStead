@@ -1,0 +1,31 @@
+{% if not jobs %}
+<div class="empty">
+  <h2>Nothing has been rendered yet</h2>
+  <p>Upload a <code>.blend</code> file or a zipped project folder, check the scene settings, and start the render.</p>
+  <a class="button primary" href="/upload">New render</a>
+</div>
+{% else %}
+<ol class="job-list">
+  {% for row in jobs %}{% set job = row.job %}
+  <li class="job-row state-{{ job.status.value }}">
+    <a class="job-name" href="/jobs/{{ job.id }}">{{ job.name }}</a>
+    <span class="job-meta">
+      {{ job.engine or "Scene engine" }}, Blender {{ job.blender_version }}
+    </span>
+    <span class="job-status">
+      {%- if job.status.value == "running" -%}Rendering
+      {%- elif job.status.value == "queued" -%}Waiting for a worker
+      {%- elif job.status.value == "paused" -%}Paused
+      {%- elif job.status.value == "done" -%}Finished {{ job.finished_at | ago }}
+      {%- elif job.status.value == "failed" -%}Failed
+      {%- else -%}Cancelled{%- endif -%}
+    </span>
+    <span class="job-count"><b>{{ job.frames_done }}</b> / {{ job.frames_total }} frames</span>
+    <div class="mini-strip" role="img"
+         aria-label="{{ job.frames_done }} of {{ job.frames_total }} frames rendered">
+      {%- for seg in row.strip -%}<i class="f-{{ seg.state }}" title="{{ seg.title }}"></i>{%- endfor -%}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}

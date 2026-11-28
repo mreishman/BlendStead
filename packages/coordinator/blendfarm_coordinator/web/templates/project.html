@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ project.filename }} · BlendFarm{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/upload">New render</a></p>
+<div class="page-head"><h1>{{ project.filename }}</h1></div>
+<section data-fragment="/ui/projects/{{ project.id }}" data-events="project" data-project="{{ project.id }}"
+         data-stop-when-ready>
+  {% include "_project.html" %}
+</section>
+{% endblock %}

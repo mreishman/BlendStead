@@ -7,8 +7,10 @@ import contextlib
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session
 
@@ -16,8 +18,11 @@ from blendfarm_core import __version__ as core_version
 
 from . import __version__
 from .api import blender, jobs, projects, tasks, uploads, workers
+from .api import events as events_api
 from .config import Settings
 from .db import make_engine
+from .events import EventBus, attach
+from .web import routes as web
 from .manifest import BlenderManifest, Fetcher, default_fetch
 from .scheduler import sweep
 
@@ -44,6 +49,7 @@ def create_app(
                 except Exception:  # keep sweeping even if one pass fails
                     log.exception("lease sweep failed")
 
+        app.state.bus.bind(asyncio.get_running_loop())
         task = asyncio.create_task(sweeper())
         try:
             yield
@@ -61,6 +67,8 @@ def create_app(
     app.state.settings = settings
     app.state.engine = make_engine(db_path or settings.db_path)
     app.state.clock = clock
+    app.state.bus = EventBus()
+    attach(app.state.engine, app.state.bus)
     app.state.manifest = BlenderManifest(
         app.state.engine, sources=blender_sources, fetch=fetch, clock=clock
     )
@@ -75,6 +83,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__, "core_version": core_version}
 
-    for module in (workers, uploads, projects, jobs, tasks, blender):
+    for module in (workers, uploads, projects, jobs, tasks, blender, events_api, web):
         app.include_router(module.router)
+    app.mount("/static", StaticFiles(directory=Path(web.__file__).parent / "static"), name="static")
     return app

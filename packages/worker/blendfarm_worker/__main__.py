@@ -15,7 +15,7 @@ from .config import WorkerConfig
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="blendfarm-worker")
-    parser.add_argument("--coordinator", help="coordinator URL (or BLENDFARM_URL)")
+    parser.add_argument("--coordinator", help="coordinator URL (or BLENDFARM_URL); found on the LAN by mDNS if omitted")
     parser.add_argument("--token", help="farm token (or BLENDFARM_TOKEN)")
     parser.add_argument("--name", help="display name (default: hostname)")
     parser.add_argument("--state-dir", type=Path, help="where the worker keeps its id and cache")

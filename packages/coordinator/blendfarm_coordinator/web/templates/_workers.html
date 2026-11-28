@@ -1,0 +1,57 @@
+{% if not workers %}
+<div class="empty">
+  <h2>No workers have joined yet</h2>
+  <p>Start a worker on any machine on this network; it shows up here within a few seconds. See “Add a worker” below.</p>
+</div>
+{% else %}
+<table class="workers">
+  <thead>
+    <tr>
+      <th scope="col">Worker</th><th scope="col">Status</th><th scope="col">Hardware</th>
+      <th scope="col">Renders with</th><th scope="col">Blender</th><th scope="col"><span class="visually-hidden">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for w in workers %}{% set c = w.capabilities %}
+    <tr class="state-{{ w.status.value }}">
+      <th scope="row">
+        <span class="worker-name">{{ w.name }}</span>
+        <span class="muted">{{ c.os | capitalize }} {{ c.arch }}</span>
+      </th>
+      <td>
+        <span class="dot w-{{ w.status.value }}" aria-hidden="true"></span>
+        {%- if w.status.value == "busy" %} Rendering{% if w.progress %} {{ (w.progress * 100) | round | int }}%{% endif %}
+        {%- elif w.status.value == "online" %} Idle
+        {%- elif w.status.value == "draining" %} Finishing, then stopping
+        {%- elif w.status.value == "disabled" %} Turned off
+        {%- else %} Offline since {{ w.last_seen | ago }}{% endif %}
+      </td>
+      <td>
+        {% if c.gpus %}{{ c.gpus | map(attribute="name") | join(", ") }}{% else %}{{ c.cpu }}{% endif %}
+        <span class="muted">{{ c.cpu_cores }} threads, {{ c.ram_gb | round | int }} GB RAM, {{ c.free_disk_gb | round | int }} GB free</span>
+      </td>
+      <td>
+        {% if c.probed %}
+          {{ c.engines | join(", ") or "Nothing (see worker log)" }}
+          {% if c.backends %}<span class="muted">Cycles on {{ c.backends | join(", ") }}</span>{% else %}<span class="muted">Cycles on CPU</span>{% endif %}
+        {% else %}<span class="muted">Checked after its first Blender download</span>{% endif %}
+      </td>
+      <td>{{ c.blender_versions | join(", ") or "None yet" }}</td>
+      <td class="actions-cell"><div class="row-actions">
+        {% if w.enabled %}
+          {% if w.draining %}
+          <button type="button" data-patch="/api/workers/{{ w.id }}" data-body='{"draining": false}'>Take new work</button>
+          {% else %}
+          <button type="button" data-patch="/api/workers/{{ w.id }}" data-body='{"draining": true}'
+                  title="Finish the current chunk, then take no more">Stop after this chunk</button>
+          {% endif %}
+          <button type="button" class="quiet" data-patch="/api/workers/{{ w.id }}" data-body='{"enabled": false}'>Turn off</button>
+        {% else %}
+          <button type="button" data-patch="/api/workers/{{ w.id }}" data-body='{"enabled": true}'>Turn on</button>
+        {% endif %}
+      </div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

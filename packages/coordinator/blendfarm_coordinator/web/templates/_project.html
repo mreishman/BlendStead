@@ -1,0 +1,76 @@
+{% set insp = project.inspection %}
+{% if project.status.value == "inspecting" %}
+<div class="notice working" data-ready="no">
+  <p><b>Checking the scene.</b> A worker is opening the file in Blender {{ project.blender_version }} to read its frame range, engine and missing files. The first check on a worker can take a few minutes while it downloads Blender.</p>
+</div>
+{% elif project.status.value == "invalid" %}
+<div class="notice bad">
+  <p><b>This file cannot be rendered yet.</b> {{ project.error }}</p>
+  <button type="button" data-post="/api/projects/{{ project.id }}/inspect">Check again</button>
+</div>
+{% else %}
+<div data-ready="yes"></div>
+{% if insp.missing_files or insp.absolute_paths %}
+<div class="notice warn">
+  <p><b>Some files the scene uses will not reach the workers.</b> Frames may render with pink textures or empty objects.</p>
+  {% if insp.missing_files %}<p>Not in the upload:</p><ul>{% for f in insp.missing_files[:12] %}<li><code>{{ f }}</code></li>{% endfor %}</ul>{% endif %}
+  {% if insp.absolute_paths %}<p>Absolute paths (use relative paths, starting with <code>//</code>):</p><ul>{% for f in insp.absolute_paths[:12] %}<li><code>{{ f }}</code></li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+
+<dl class="facts">
+  <div><dt>Scene</dt><dd>{{ insp.scene }}{% if insp.scenes | length > 1 %} (of {{ insp.scenes | length }}){% endif %}</dd></div>
+  <div><dt>Engine</dt><dd>{{ insp.engine }}{% if insp.samples %}, {{ insp.samples }} samples{% endif %}</dd></div>
+  <div><dt>Frames</dt><dd>{{ insp.frame_start }}–{{ insp.frame_end }} at {{ insp.fps | round(2) }} fps</dd></div>
+  <div><dt>Size</dt><dd>{{ insp.resolution_x }} × {{ insp.resolution_y }} at {{ insp.resolution_percentage }}%</dd></div>
+  <div><dt>Camera</dt><dd>{{ insp.camera or "None set" }}</dd></div>
+  <div><dt>Saved with</dt><dd>Blender {{ insp.blender_version }}</dd></div>
+</dl>
+
+<form class="submit-form" id="submit-form" data-project="{{ project.id }}">
+  <h2 class="section-title">Render settings</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="f-name">Job name</label>
+      <input id="f-name" name="name" value="{{ project.filename.rsplit('.', 1)[0] }}">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field small"><label for="f-start">First frame</label>
+      <input id="f-start" name="frame_start" type="number" value="{{ insp.frame_start }}" required></div>
+    <div class="field small"><label for="f-end">Last frame</label>
+      <input id="f-end" name="frame_end" type="number" value="{{ insp.frame_end }}" required></div>
+    <div class="field small"><label for="f-step">Every nth frame</label>
+      <input id="f-step" name="frame_step" type="number" min="1" value="{{ insp.frame_step or 1 }}"></div>
+    <div class="field small"><label for="f-chunk">Frames per chunk</label>
+      <input id="f-chunk" name="chunk_size" type="number" min="1" value="5"
+             aria-describedby="chunk-hint"></div>
+  </div>
+  <p class="hint" id="chunk-hint">Each chunk goes to one worker. Smaller chunks spread work more evenly; larger ones spend less time loading the scene.</p>
+  <div class="field-row">
+    <div class="field"><label for="f-engine">Engine</label>
+      <select id="f-engine" name="engine">
+        <option value="">As saved in the scene</option>
+        <option value="CYCLES">Cycles</option>
+        <option value="EEVEE">EEVEE</option>
+        <option value="WORKBENCH">Workbench</option>
+      </select></div>
+    <div class="field small"><label for="f-samples">Samples</label>
+      <input id="f-samples" name="samples" type="number" min="1" placeholder="{{ insp.samples or 'Scene' }}"></div>
+    <div class="field small"><label for="f-res">Resolution %</label>
+      <input id="f-res" name="resolution_pct" type="number" min="1" max="1000" placeholder="{{ insp.resolution_percentage }}"></div>
+    <div class="field"><label for="f-format">File format</label>
+      <select id="f-format" name="output_format">
+        <option value="PNG">PNG</option>
+        <option value="OPEN_EXR">OpenEXR</option>
+        <option value="OPEN_EXR_MULTILAYER">OpenEXR multilayer</option>
+        <option value="JPEG">JPEG</option>
+        <option value="TIFF">TIFF</option>
+      </select></div>
+  </div>
+  <label class="check"><input type="checkbox" name="allow_scripts">
+    Run Python scripts saved in the file (needed for some rigs and drivers; only for files you trust)</label>
+  <p class="field-error" id="submit-error" role="alert" hidden></p>
+  <button type="submit" class="primary">Start render</button>
+</form>
+{% endif %}

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import Request
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -30,9 +31,39 @@ def make_engine(db_path: Path | str) -> Engine:
         cur.execute("PRAGMA busy_timeout=5000")
         cur.close()
 
-    # Phase 1 creates tables directly; Alembic migrations arrive with the job tables.
     SQLModel.metadata.create_all(engine)
+    add_missing_columns(engine)
     return engine
+
+
+def add_missing_columns(engine: Engine) -> list[str]:
+    """Additive migration: add columns that newer versions define to existing tables.
+
+    Enough while the schema only grows; switch to Alembic once a change needs
+    more than ADD COLUMN.
+    """
+    added = []
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing:
+                    continue
+                coltype = column.type.compile(dialect=engine.dialect)
+                default = getattr(column.default, "arg", None)
+                clause = ""
+                if isinstance(default, bool):
+                    clause = f" NOT NULL DEFAULT {int(default)}"
+                elif isinstance(default, (int, float)):
+                    clause = f" NOT NULL DEFAULT {default}"
+                elif isinstance(default, str):
+                    clause = " NOT NULL DEFAULT '" + default.replace("'", "''") + "'"
+                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {coltype}{clause}'))
+                added.append(f"{table.name}.{column.name}")
+    if added:
+        logging.getLogger("blendfarm.db").info("added columns: %s", ", ".join(added))
+    return added
 
 
 def get_session(request: Request) -> Iterator[Session]:

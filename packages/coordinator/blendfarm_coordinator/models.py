@@ -74,6 +74,7 @@ class Job(SQLModel, table=True):
     frame_step: int = 1
     chunk_size: int
     settings_json: str  # RenderSettings
+    engine: str | None = None  # CYCLES / EEVEE / WORKBENCH that will render
     max_attempts: int = 3
     error: str | None = None
     created_at: float
@@ -92,6 +93,7 @@ class Task(SQLModel, table=True):
     frames_json: str = "[]"
     blender_version: str
     settings_json: str  # RenderSettings
+    engine: str | None = None  # CYCLES / EEVEE / WORKBENCH; None for inspect tasks
     status: str = Field(default="queued", index=True)
     worker_id: str | None = None
     lease_expires_at: float | None = None
@@ -115,6 +117,7 @@ class Output(SQLModel, table=True):
     filename: str
     path: str  # relative to results_dir
     size: int
+    thumb_path: str | None = None  # small JPEG, relative to results_dir
     created_at: float
 
 
@@ -131,3 +134,13 @@ class BlenderRelease(SQLModel, table=True):
     size: int | None = None
     sha256: str | None = None  # filled when first resolved
     fetched_at: float
+
+
+class JobWorkerFailure(SQLModel, table=True):
+    """How often a worker failed tasks of a job; after enough it gets no more of them."""
+
+    __tablename__ = "job_worker_failures"
+
+    job_id: str = Field(primary_key=True, foreign_key="jobs.id", ondelete="CASCADE")
+    worker_id: str = Field(primary_key=True)
+    failures: int = 0

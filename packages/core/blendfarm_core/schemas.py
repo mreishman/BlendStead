@@ -30,6 +30,9 @@ class WorkerCapabilities(BaseModel):
     gpus: list[GpuInfo] = Field(default_factory=list)
     backends: list[str] = Field(default_factory=list)
     blender_versions: list[str] = Field(default_factory=list)
+    # Filled by the capability probe: engines that rendered a test image.
+    engines: list[str] = Field(default_factory=list)
+    probed: bool = False
 
 
 class RegisterRequest(BaseModel):
@@ -59,6 +62,16 @@ class HeartbeatRequest(BaseModel):
     progress: float | None = Field(default=None, ge=0, le=1)
     free_disk_gb: float | None = Field(default=None, ge=0)
     blender_versions: list[str] | None = None
+    probe: ProbeResult | None = None  # sent once after a capability probe
+
+
+class ProbeResult(BaseModel):
+    blender_version: str
+    engines: list[str]  # CYCLES, EEVEE, WORKBENCH that rendered a test image
+    backends: list[str] = Field(default_factory=list)  # Cycles GPU backend used, e.g. OPTIX
+    gpus: list[GpuInfo] = Field(default_factory=list)
+    eevee_needs_xvfb: bool = False
+    errors: dict[str, str] = Field(default_factory=dict)
 
 
 class HeartbeatResponse(BaseModel):
@@ -83,6 +96,8 @@ class WorkerInfo(BaseModel):
     enabled: bool
     draining: bool
     capabilities: WorkerCapabilities
+    current_task_id: str | None = None
+    progress: float | None = None
     last_seen: datetime
     registered_at: datetime
 
@@ -196,8 +211,17 @@ class JobCreate(BaseModel):
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
+    PAUSED = "paused"
     DONE = "done"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class JobAction(StrEnum):
+    PAUSE = "pause"
+    RESUME = "resume"
+    CANCEL = "cancel"
+    RETRY_FAILED = "retry-failed"
 
 
 class TaskStatus(StrEnum):
@@ -205,6 +229,7 @@ class TaskStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class TaskKind(StrEnum):
@@ -223,10 +248,12 @@ class RenderSettings(BaseModel):
 class JobInfo(BaseModel):
     id: str
     project_id: str
+    project_filename: str
     name: str
     status: JobStatus
     priority: int
     blender_version: str
+    engine: Engine | None  # the engine that will render: job override or the scene's
     frame_start: int
     frame_end: int
     frame_step: int
@@ -250,6 +277,7 @@ class TaskInfo(BaseModel):
     index: int
     frames: list[int]
     blender_version: str
+    engine: Engine | None = None
     status: TaskStatus
     worker_id: str | None
     attempts: int
@@ -299,6 +327,7 @@ class OutputInfo(BaseModel):
     frame: int | None
     filename: str
     size: int
+    has_thumb: bool = False
     created_at: datetime
 
 
@@ -313,3 +342,26 @@ class BlenderBuild(BaseModel):
     sha256: str
     size: int | None = None
     urls: list[str]  # same file on several sources; try in order
+
+
+def engine_family(blender_engine: str | None) -> str | None:
+    """Map Blender's engine id (BLENDER_EEVEE_NEXT, CYCLES, ...) to CYCLES/EEVEE/WORKBENCH."""
+    if not blender_engine:
+        return None
+    if blender_engine == "CYCLES":
+        return "CYCLES"
+    if blender_engine.startswith("BLENDER_EEVEE"):
+        return "EEVEE"
+    if blender_engine == "BLENDER_WORKBENCH":
+        return "WORKBENCH"
+    return None  # third-party engine
+
+
+class FarmEvent(BaseModel):
+    """Pushed over /api/events when something changes; clients re-read what they show."""
+
+    type: str  # job, task, worker, project
+    id: str
+    job_id: str | None = None
+
+HeartbeatRequest.model_rebuild()

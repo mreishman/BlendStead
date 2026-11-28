@@ -67,6 +67,8 @@ def to_info(w: Worker, request: Request) -> WorkerInfo:
         enabled=w.enabled,
         draining=w.draining,
         capabilities=WorkerCapabilities.model_validate_json(w.capabilities_json),
+        current_task_id=w.current_task_id,
+        progress=w.progress,
         last_seen=datetime.fromtimestamp(w.last_seen, UTC),
         registered_at=datetime.fromtimestamp(w.registered_at, UTC),
     )
@@ -111,7 +113,7 @@ def register(
         for task in session.exec(
             select(Task).where(Task.worker_id == worker_id, Task.status == TaskStatus.RUNNING.value)
         ):
-            fail_task(session, task, "worker restarted during the task", now)
+            fail_task(session, task, "worker restarted during the task", now, count_against_worker=False)
     session.add(worker)
     session.commit()
     return RegisterResponse(
@@ -132,13 +134,20 @@ def heartbeat(
     worker.reported_status = body.status
     worker.current_task_id = body.task_id
     worker.progress = body.progress
-    if body.free_disk_gb is not None or body.blender_versions is not None:
+    if body.free_disk_gb is not None or body.blender_versions is not None or body.probe:
         caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
         if body.free_disk_gb is not None:
             caps.free_disk_gb = body.free_disk_gb
         if body.blender_versions is not None:
             caps.blender_versions = body.blender_versions
-        worker.capabilities_json = caps.model_dump_json()
+        if body.probe:
+            caps.engines = body.probe.engines
+            caps.backends = body.probe.backends
+            caps.gpus = body.probe.gpus
+            caps.probed = True
+        new_caps = caps.model_dump_json()
+        if new_caps != worker.capabilities_json:
+            worker.capabilities_json = new_caps
     commands = [WorkerCommand(c) for c in json.loads(worker.pending_commands_json)]
     if worker.draining and WorkerCommand.DRAIN not in commands:
         commands.append(WorkerCommand.DRAIN)

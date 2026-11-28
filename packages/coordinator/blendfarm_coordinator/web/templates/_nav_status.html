@@ -1,0 +1,5 @@
+<a href="/workers" class="workers-online{% if workers_online == 0 %} none{% endif %}">
+  {%- if workers_total == 0 -%}No workers yet
+  {%- elif workers_online == 1 -%}1 worker online
+  {%- else -%}{{ workers_online }} workers online{%- endif -%}
+</a>

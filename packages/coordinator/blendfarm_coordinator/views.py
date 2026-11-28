@@ -62,6 +62,7 @@ def task_info(t: Task) -> TaskInfo:
         index=t.index,
         frames=json.loads(t.frames_json),
         blender_version=t.blender_version,
+        engine=t.engine,  # type: ignore[arg-type]
         status=TaskStatus(t.status),
         worker_id=t.worker_id,
         attempts=t.attempts,
@@ -74,6 +75,7 @@ def task_info(t: Task) -> TaskInfo:
 
 
 def job_info(session: Session, j: Job) -> JobInfo:
+    project = session.get(Project, j.project_id)
     counts = {s.value: 0 for s in TaskStatus}
     for status, n in session.exec(
         select(Task.status, func.count()).where(Task.job_id == j.id).group_by(Task.status)
@@ -86,10 +88,12 @@ def job_info(session: Session, j: Job) -> JobInfo:
     return JobInfo(
         id=j.id,
         project_id=j.project_id,
+        project_filename=project.filename if project else "?",
         name=j.name,
         status=JobStatus(j.status),
         priority=j.priority,
         blender_version=j.blender_version,
+        engine=j.engine,  # type: ignore[arg-type]
         frame_start=j.frame_start,
         frame_end=j.frame_end,
         frame_step=j.frame_step,
@@ -109,5 +113,6 @@ def job_info(session: Session, j: Job) -> JobInfo:
 def output_info(o: Output) -> OutputInfo:
     return OutputInfo(
         id=o.id, task_id=o.task_id, frame=o.frame, filename=o.filename, size=o.size,
+        has_thumb=o.thumb_path is not None,
         created_at=ts(o.created_at),  # type: ignore[arg-type]
     )

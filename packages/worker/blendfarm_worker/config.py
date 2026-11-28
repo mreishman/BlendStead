@@ -2,12 +2,32 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import socket
 from dataclasses import dataclass
 from pathlib import Path
 
 from blendfarm_core.paths import user_data_dir
+
+
+def _discover() -> str:
+    from blendfarm_core.discovery import discover
+
+    log = logging.getLogger("blendfarm.worker")
+    log.info("no coordinator URL given; looking for one on the LAN (mDNS) ...")
+    found = discover(timeout_s=8)
+    if not found:
+        raise SystemExit(
+            "no coordinator found on the LAN; set --coordinator or BLENDFARM_URL, "
+            "e.g. http://192.168.1.10:8420"
+        )
+    for coordinator in found:
+        if url := coordinator.reachable_url():
+            log.info("found %s at %s", coordinator.name, url)
+            return url
+        log.warning("found %s but none of %s answered", coordinator.name, ", ".join(coordinator.urls))
+    raise SystemExit("coordinators were found on the LAN but none could be reached; set --coordinator")
 
 
 @dataclass
@@ -42,10 +62,7 @@ class WorkerConfig:
         state_dir: Path | None = None,
         blender_dir: Path | None = None,
     ) -> WorkerConfig:
-        url = coordinator_url or os.environ.get("BLENDFARM_URL")
-        if not url:
-            # mDNS discovery arrives in phase 3.
-            raise SystemExit("set --coordinator or BLENDFARM_URL, e.g. http://192.168.1.10:8420")
+        url = coordinator_url or os.environ.get("BLENDFARM_URL") or _discover()
         token = token or os.environ.get("BLENDFARM_TOKEN")
         if not token:
             raise SystemExit("set --token or BLENDFARM_TOKEN (see the coordinator's token.txt)")

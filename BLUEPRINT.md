@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.2 (2026-11-27). Phases 1–2 built.
+> Status: design blueprint, v0.3 (2026-11-27). Phases 1–3 built.
 
 ## 0. Decisions at a glance
 
@@ -89,7 +89,7 @@
 - Runs as a service: Windows via Task Scheduler or NSSM, Linux via systemd, macOS via launchd. Section 11 has installers.
 
 ### 3.3 Web dashboard
-- Server-rendered **Jinja2 + HTMX + Alpine.js**. No JS build step, and the coordinator ships as one Python package.
+- Server-rendered **Jinja2** with one small dependency-free script (`static/app.js`) instead of HTMX + Alpine.js. It re-fetches HTML fragments when an SSE event names them, and handles actions and chunked uploads. Nothing has to be downloaded or vendored, which suits an offline LAN. No JS build step, and the coordinator ships as one Python package.
 - Pages:
   - **Upload**: drag and drop `.blend` or `.zip`; chunked, resumable upload; shows inspection results (engine, frames, resolution, missing files) before you submit.
   - **Job settings**: frame range, chunk size, tile grid, samples override, output format, device preference, priority, Blender version override.

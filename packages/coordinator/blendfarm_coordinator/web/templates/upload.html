@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}New render · BlendFarm{% endblock %}
+{% block main %}
+<div class="page-head"><h1>New render</h1></div>
+
+<form class="dropzone" id="dropzone">
+  <input type="file" id="file-input" accept=".blend,.zip" class="visually-hidden">
+  <label for="file-input">
+    <span class="drop-title">Drop a .blend file or a zipped project folder</span>
+    <span class="drop-hint">or click to choose one. Pack textures into the .blend, or zip the folder with relative paths, so every worker finds them.</span>
+  </label>
+  <div class="upload-progress" id="upload-progress" hidden>
+    <span id="upload-name"></span>
+    <progress id="upload-bar" max="1" value="0"></progress>
+    <span id="upload-pct" class="num"></span>
+  </div>
+  <p class="field-error" id="upload-error" role="alert" hidden></p>
+  <div id="main-blend-choice" hidden>
+    <label for="main-blend">This zip holds several .blend files. Which one should render?</label>
+    <select id="main-blend"></select>
+    <button type="button" class="primary" id="main-blend-go">Use this file</button>
+  </div>
+</form>
+
+{% if projects %}
+<h2 class="section-title">Recent uploads</h2>
+<ul class="recent">
+  {% for p in projects %}
+  <li>
+    <a href="/projects/{{ p.id }}">{{ p.filename }}</a>
+    <span class="muted">{{ p.size | size }}, Blender {{ p.blender_version or p.blender_series }},
+      {% if p.status.value == "ready" %}ready{% elif p.status.value == "inspecting" %}being checked{% else %}cannot be rendered{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

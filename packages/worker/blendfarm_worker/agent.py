@@ -21,6 +21,7 @@ import httpx
 from blendfarm_core.client import FarmAPIError, FarmClient
 from blendfarm_core.schemas import (
     HeartbeatRequest,
+    ProbeResult,
     RegisterRequest,
     TaskAssignment,
     TaskComplete,
@@ -32,6 +33,7 @@ from blendfarm_core.schemas import (
 
 from . import __version__
 from .blender_manager import BlenderManager, installed_versions
+from .probe import ENGINES, ensure_probe
 from .config import WorkerConfig
 from .hardware import arch_name, collect_capabilities, free_disk_gb, os_name
 from .project_cache import ProjectCache
@@ -46,6 +48,13 @@ class AuthError(RuntimeError):
     """The coordinator rejected our token; retrying will not help."""
 
 
+class EngineUnavailable(RuntimeError):
+    """The task needs an engine that failed this worker's capability probe."""
+
+
+Prober = Callable[[list[str], str], tuple[ProbeResult, bool]]
+
+
 class WorkerAgent:
     def __init__(
         self,
@@ -58,6 +67,7 @@ class WorkerAgent:
         projects: ProjectCache | None = None,
         executor: BlenderExecutor | None = None,
         claim_wait_s: float = 25.0,
+        prober: Prober | None = None,
     ):
         self.config = config
         self.client = client
@@ -69,6 +79,11 @@ class WorkerAgent:
         self.projects = projects or ProjectCache(config.state_dir / "projects", client)
         self.executor = executor or BlenderExecutor()
         self.claim_wait_s = claim_wait_s
+        self._prober: Prober = prober or (
+            lambda cmd, version: ensure_probe(cmd, config.blender_dir, version, os_name())
+        )
+        self.probes: dict[str, ProbeResult] = {}
+        self._pending_probe: ProbeResult | None = None  # sent with the next heartbeat
 
         self.worker_id: str | None = config.load_worker_id()
         self.interval_s: float = 10.0
@@ -109,6 +124,7 @@ class WorkerAgent:
                     progress=self.progress if task_id else None,
                     free_disk_gb=free_disk_gb(self.config.state_dir),
                     blender_versions=installed_versions(self.config.blender_dir),
+                    probe=self._pending_probe,
                 ),
             )
         except FarmAPIError as exc:
@@ -118,6 +134,7 @@ class WorkerAgent:
                 return []
             raise
         self.interval_s = resp.heartbeat_interval_s
+        self._pending_probe = None
         for command in resp.commands:
             self.handle(command)
         return resp.commands
@@ -139,6 +156,35 @@ class WorkerAgent:
                 log.info("coordinator cancelled task %s", self.current_task_id)
                 self.cancel_event.set()
 
+    # ------------------------------------------------------------------ probe
+    def probe(self, version: str, blender_cmd: list[str]) -> ProbeResult:
+        if version not in self.probes:
+            try:
+                result, fresh = self._prober(blender_cmd, version)
+            except Exception as exc:
+                # Not knowing is no reason to refuse work: try every engine, report nothing.
+                log.exception("capability probe failed")
+                return ProbeResult(
+                    blender_version=version, engines=list(ENGINES), errors={"probe": str(exc)}
+                )
+            self.probes[version] = result
+            if fresh or self._pending_probe is None:
+                self._pending_probe = result
+        return self.probes[version]
+
+    def probe_installed(self) -> None:
+        """At startup: probe the newest installed Blender so the coordinator knows our engines."""
+        versions = installed_versions(self.config.blender_dir)
+        installed = getattr(self.blender, "installed", None)
+        if not versions or installed is None:
+            return
+        newest = max(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
+        if cmd := installed(newest):
+            try:
+                self.probe(newest, cmd)
+            except Exception:
+                log.exception("capability probe failed")
+
     # ------------------------------------------------------------------ tasks
     def run_task(self, a: TaskAssignment) -> None:
         task = a.task
@@ -154,6 +200,10 @@ class WorkerAgent:
             blender_cmd = self.blender.ensure(task.blender_version)
             if self.cancel_event.is_set():
                 raise TaskCancelled()
+            probe = self.probe(task.blender_version, blender_cmd)
+            if task.engine and task.engine not in probe.engines:
+                reason = probe.errors.get(task.engine, "failed the capability probe")
+                raise EngineUnavailable(f"{task.engine} does not work on this worker: {reason}")
             blend = self.projects.ensure(a.project)
             if task.kind is TaskKind.INSPECT:
                 result, log_tail = self.executor.inspect(
@@ -163,7 +213,10 @@ class WorkerAgent:
                 self._report(task.id, TaskComplete(
                     worker_id=self.worker_id, log_tail=log_tail, inspection=result))
             else:
-                log_tail = self._render(a, blender_cmd, blend, workdir)
+                wrapper = ["xvfb-run", "-a"] if (
+                    task.engine and task.engine == "EEVEE" and probe.eevee_needs_xvfb
+                ) else None
+                log_tail = self._render(a, blender_cmd, blend, workdir, wrapper)
                 self._report(task.id, TaskComplete(worker_id=self.worker_id, log_tail=log_tail))
             log.info("task %s done", task.id[:8])
         except TaskCancelled:
@@ -182,7 +235,10 @@ class WorkerAgent:
             self.current_task_id, self.progress = None, None
             shutil.rmtree(workdir, ignore_errors=True)
 
-    def _render(self, a: TaskAssignment, blender_cmd: list[str], blend: Path, workdir: Path) -> str | None:
+    def _render(
+        self, a: TaskAssignment, blender_cmd: list[str], blend: Path, workdir: Path,
+        wrapper: list[str] | None = None,
+    ) -> str | None:
         assert self.worker_id is not None
         skip = set(a.skip_frames)
         frames = [f for f in a.task.frames if f not in skip]
@@ -202,7 +258,7 @@ class WorkerAgent:
 
         out_dir, tail = self.executor.render(
             blender_cmd, blend, workdir, frames, a.settings,
-            cancel=self.cancel_event, on_progress=progress, on_saved=upload,
+            cancel=self.cancel_event, on_progress=progress, on_saved=upload, wrapper=wrapper,
         )
         for path in sorted(out_dir.glob("frame_*")):  # anything saved without a "Saved:" line
             upload(path)
@@ -256,6 +312,7 @@ class WorkerAgent:
             backoff = min(backoff * 2, MAX_BACKOFF_S)
         if self.stopped:
             return
+        self.probe_installed()
 
         beat = threading.Thread(target=self._heartbeat_loop, name="heartbeat", daemon=True)
         beat.start()

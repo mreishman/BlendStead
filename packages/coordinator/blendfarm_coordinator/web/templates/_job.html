@@ -1,0 +1,82 @@
+<div class="page-head job-head state-{{ job.status.value }}">
+  <div>
+    <h1>{{ job.name }}</h1>
+    <p class="job-summary">
+      <span class="status-word">
+        {%- if job.status.value == "running" -%}Rendering
+        {%- elif job.status.value == "queued" -%}Waiting for a worker
+        {%- elif job.status.value == "paused" -%}Paused: running chunks finish, no new ones start
+        {%- elif job.status.value == "done" -%}Finished
+        {%- elif job.status.value == "failed" -%}Failed: {{ job.error }}
+        {%- else -%}Cancelled{%- endif -%}
+      </span>
+      <span>{{ job.frames_done }} of {{ job.frames_total }} frames</span>
+      {% if job.started_at %}<span>{{ duration(job.started_at, job.finished_at) }} elapsed</span>{% endif %}
+    </p>
+  </div>
+  <div class="actions">
+    {% if can.download %}<a class="button primary" href="/api/jobs/{{ job.id }}/download.zip" download>Download frames</a>{% endif %}
+    {% if can.pause %}<button type="button" data-post="/api/jobs/{{ job.id }}/pause">Pause</button>{% endif %}
+    {% if can.resume %}<button type="button" class="primary" data-post="/api/jobs/{{ job.id }}/resume">Resume</button>{% endif %}
+    {% if can.retry %}<button type="button" data-post="/api/jobs/{{ job.id }}/retry-failed">Retry failed frames</button>{% endif %}
+    {% if can.cancel %}<button type="button" class="danger" data-post="/api/jobs/{{ job.id }}/cancel"
+        data-confirm="Cancel this render? Frames already rendered are kept.">Cancel render</button>{% endif %}
+    <button type="button" class="danger quiet" data-delete="/api/jobs/{{ job.id }}" data-redirect="/"
+        data-confirm="Delete this job and its rendered frames? This cannot be undone.">Delete job</button>
+  </div>
+</div>
+
+<dl class="facts">
+  <div><dt>File</dt><dd>{{ job.project_filename }}</dd></div>
+  <div><dt>Frames</dt><dd>{{ job.frame_start }}–{{ job.frame_end }}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
+  <div><dt>Engine</dt><dd>{{ job.engine or "Scene setting" }}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
+  <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
+  <div><dt>Output</dt><dd>{{ job.settings.output_format }}{% if job.settings.resolution_pct %} at {{ job.settings.resolution_pct }}%{% endif %}</dd></div>
+  <div><dt>Chunks</dt><dd>{{ job.chunk_size }} frames each</dd></div>
+</dl>
+
+<h2 class="section-title">Frames</h2>
+<ol class="frame-strip" style="--aspect: {{ aspect }}">
+  {% for cell in cells %}
+  <li class="frame f-{{ cell.state }}">
+    {% if cell.output %}
+      <a href="/api/jobs/{{ job.id }}/outputs/{{ cell.output.id }}" target="_blank" rel="noopener"
+         title="Open frame {{ cell.frame }} ({{ cell.output.size | size }})">
+        {% if cell.output.has_thumb %}
+        <img src="/api/jobs/{{ job.id }}/outputs/{{ cell.output.id }}/thumb" alt="Frame {{ cell.frame }}" loading="lazy" decoding="async">
+        {% else %}<span class="no-preview">{{ cell.output.filename.rsplit(".", 1)[-1] | upper }}</span>{% endif %}
+      </a>
+    {% else %}
+      <span class="placeholder" title="Frame {{ cell.frame }}: {{ cell.state }}"></span>
+    {% endif %}
+    <span class="frame-no">{{ cell.frame }}</span>
+  </li>
+  {% endfor %}
+</ol>
+
+<h2 class="section-title">Chunks</h2>
+<table class="tasks">
+  <thead>
+    <tr><th scope="col">Frames</th><th scope="col">Status</th><th scope="col">Worker</th><th scope="col">Tries</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Log</span></th></tr>
+  </thead>
+  <tbody>
+  {% for t in tasks %}
+    <tr class="state-{{ t.status.value }}">
+      <td class="num">{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}</td>
+      <td>
+        <span class="dot f-{{ t.status.value }}" aria-hidden="true"></span>
+        {%- if t.status.value == "running" %} Rendering{% if t.progress %} {{ (t.progress * 100) | round | int }}%{% endif %}
+        {%- elif t.status.value == "queued" %} {% if t.attempts %}Waiting to retry{% else %}Waiting{% endif %}
+        {%- elif t.status.value == "done" %} Done
+        {%- elif t.status.value == "failed" %} Failed
+        {%- else %} Cancelled{% endif %}
+        {% if t.error and t.status.value != "done" %}<span class="task-error">{{ t.error }}</span>{% endif %}
+      </td>
+      <td>{{ worker_names.get(t.worker_id, "") if t.worker_id else "" }}</td>
+      <td class="num">{{ t.attempts }} / {{ t.max_attempts }}</td>
+      <td class="num">{{ duration(t.started_at, t.finished_at) if t.started_at else "" }}</td>
+      <td>{% if t.attempts %}<button type="button" class="link" data-log="/api/tasks/{{ t.id }}/log" data-log-title="Frames {{ t.frames[0] }}–{{ t.frames[-1] }}">Log</button>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>

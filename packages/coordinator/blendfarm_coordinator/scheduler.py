@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import uuid
+from pathlib import Path
 
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlmodel import Session, select
 
 from blendfarm_core.schemas import (
@@ -18,10 +20,15 @@ from blendfarm_core.schemas import (
     WorkerCapabilities,
 )
 
+from .events import mark
 from .manifest import BlenderManifest, ManifestError
-from .models import Job, Output, Project, Task, Worker
+from .models import Job, JobWorkerFailure, Output, Project, Task, Worker
 
 log = logging.getLogger("blendfarm.scheduler")
+
+# A worker that fails this many tasks of one job gets no more tasks from it.
+BLOCK_AFTER_FAILURES = 2
+ACTIVE_JOB = (JobStatus.QUEUED.value, JobStatus.RUNNING.value)
 
 
 def new_task(
@@ -35,6 +42,7 @@ def new_task(
     index: int = 0,
     frames: list[int] | None = None,
     max_attempts: int = 3,
+    engine: str | None = None,
 ) -> Task:
     return Task(
         id=uuid.uuid4().hex,
@@ -45,6 +53,7 @@ def new_task(
         frames_json=json.dumps(frames or []),
         blender_version=blender_version,
         settings_json=settings.model_dump_json(),
+        engine=engine,
         max_attempts=max_attempts,
         created_at=now,
     )
@@ -77,9 +86,23 @@ def start_inspection(session: Session, project: Project, manifest: BlenderManife
 
 
 def _can_run(task: Task, caps: WorkerCapabilities, manifest: BlenderManifest) -> bool:
+    # Until a worker has been probed it may try any engine; a worker that cannot
+    # render it fails fast and the probe result keeps such tasks away afterwards.
+    if task.engine and caps.probed and task.engine not in caps.engines:
+        return False
     if task.blender_version in caps.blender_versions:
         return True
     return manifest.has_build(task.blender_version, caps.os, caps.arch)
+
+
+def blocked_jobs(session: Session, worker_id: str) -> set[str]:
+    rows = session.exec(
+        select(JobWorkerFailure.job_id).where(
+            JobWorkerFailure.worker_id == worker_id,
+            JobWorkerFailure.failures >= BLOCK_AFTER_FAILURES,
+        )
+    ).all()
+    return set(rows)
 
 
 def claim_next(
@@ -88,11 +111,16 @@ def claim_next(
     if not worker.enabled or worker.draining:
         return None
     caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
-    rows = session.exec(
-        select(Task, Job).join(Job, Task.job_id == Job.id, isouter=True).where(
-            Task.status == TaskStatus.QUEUED.value
-        )
-    ).all()
+    blocked = blocked_jobs(session, worker.id)
+    rows = [
+        (task, job)
+        for task, job in session.exec(
+            select(Task, Job).join(Job, Task.job_id == Job.id, isouter=True).where(
+                Task.status == TaskStatus.QUEUED.value
+            )
+        ).all()
+        if job is None or (job.status in ACTIVE_JOB and job.id not in blocked)
+    ]
     # Inspect tasks first (they are quick and unblock submitting), then job
     # priority, then oldest job, then frame order.
     rows = sorted(
@@ -126,6 +154,7 @@ def claim_next(
             job.status = JobStatus.RUNNING.value
             job.started_at = job.started_at or now
             session.add(job)
+        mark(session, "task", task.id, task.job_id)
         session.commit()
         session.refresh(task)
         return task
@@ -136,11 +165,18 @@ def claim_next(
 
 
 def refresh_job(session: Session, job: Job, now: float) -> None:
+    """Derive the job's status from its tasks. Paused and cancelled jobs keep their
+    status (a paused job whose last running tasks finish still becomes done)."""
+    session.flush()
     statuses = [t.status for t in session.exec(select(Task).where(Task.job_id == job.id))]
     total = len(statuses)
     done = statuses.count(TaskStatus.DONE.value)
     failed = statuses.count(TaskStatus.FAILED.value)
     active = statuses.count(TaskStatus.QUEUED.value) + statuses.count(TaskStatus.RUNNING.value)
+    if job.status == JobStatus.CANCELLED.value:
+        return
+    if job.status == JobStatus.PAUSED.value and not (total and done == total):
+        return
     if total and done == total:
         job.status, job.error = JobStatus.DONE.value, None
         job.finished_at = now
@@ -150,6 +186,8 @@ def refresh_job(session: Session, job: Job, now: float) -> None:
         job.finished_at = now
     elif done or failed or statuses.count(TaskStatus.RUNNING.value):
         job.status = JobStatus.RUNNING.value
+    else:
+        job.status = JobStatus.QUEUED.value
     session.add(job)
 
 
@@ -166,8 +204,22 @@ def _after_task_change(session: Session, task: Task, now: float) -> None:
             session.add(project)
 
 
-def fail_task(session: Session, task: Task, error: str, now: float, log_tail: str | None = None) -> None:
+def fail_task(
+    session: Session,
+    task: Task,
+    error: str,
+    now: float,
+    log_tail: str | None = None,
+    *,
+    count_against_worker: bool = True,
+) -> None:
     """Record a failed attempt: back in the queue, or failed for good after max_attempts."""
+    if count_against_worker and task.job_id and task.worker_id:
+        record = session.get(JobWorkerFailure, (task.job_id, task.worker_id)) or JobWorkerFailure(
+            job_id=task.job_id, worker_id=task.worker_id
+        )
+        record.failures += 1
+        session.add(record)
     task.error = error
     task.log_tail = log_tail if log_tail is not None else task.log_tail
     task.worker_id = None
@@ -215,3 +267,70 @@ def sweep(session: Session, now: float) -> int:
     if expired:
         session.commit()
     return len(expired)
+
+
+# --------------------------------------------------------------------------- job control
+
+
+def pause_job(session: Session, job: Job, now: float) -> None:
+    """No new tasks start; running ones finish."""
+    if job.status in ACTIVE_JOB:
+        job.status = JobStatus.PAUSED.value
+        session.add(job)
+
+
+def resume_job(session: Session, job: Job, now: float) -> None:
+    if job.status == JobStatus.PAUSED.value:
+        job.status = JobStatus.QUEUED.value
+        refresh_job(session, job, now)
+
+
+def cancel_job(session: Session, job: Job, now: float) -> None:
+    """Stop everything: queued tasks are dropped, running ones are told to stop."""
+    if job.status in (JobStatus.DONE.value, JobStatus.CANCELLED.value):
+        return
+    for task in session.exec(
+        select(Task).where(
+            Task.job_id == job.id,
+            Task.status.in_([TaskStatus.QUEUED.value, TaskStatus.RUNNING.value]),  # type: ignore[attr-defined]
+        )
+    ):
+        task.status = TaskStatus.CANCELLED.value
+        task.lease_expires_at = None
+        task.finished_at = now
+        session.add(task)
+    job.status = JobStatus.CANCELLED.value
+    job.finished_at = now
+    session.add(job)
+
+
+def retry_failed(session: Session, job: Job, now: float) -> int:
+    """Queue failed and cancelled tasks again with fresh attempts; unblock workers."""
+    tasks = session.exec(
+        select(Task).where(
+            Task.job_id == job.id,
+            Task.status.in_([TaskStatus.FAILED.value, TaskStatus.CANCELLED.value]),  # type: ignore[attr-defined]
+        )
+    ).all()
+    for task in tasks:
+        task.status = TaskStatus.QUEUED.value
+        task.attempts = 0
+        task.error = None
+        task.worker_id = None
+        task.finished_at = None
+        session.add(task)
+    session.exec(delete(JobWorkerFailure).where(JobWorkerFailure.job_id == job.id))  # type: ignore[call-overload]
+    if tasks:
+        job.status = JobStatus.QUEUED.value
+        job.error = None
+        job.finished_at = None
+        refresh_job(session, job, now)
+    return len(tasks)
+
+
+def delete_job(session: Session, job: Job, results_dir: Path) -> None:
+    for model in (Output, JobWorkerFailure, Task):
+        session.exec(delete(model).where(model.job_id == job.id))  # type: ignore[call-overload]
+    mark(session, "job", job.id, job.id)
+    session.delete(job)
+    shutil.rmtree(results_dir / job.id, ignore_errors=True)

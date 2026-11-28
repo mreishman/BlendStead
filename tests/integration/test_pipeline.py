@@ -7,7 +7,13 @@ import zipfile
 import pytest
 
 from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import JobCreate, JobStatus, ProjectStatus, WorkerCapabilities
+from blendfarm_core.schemas import (
+    JobCreate,
+    JobStatus,
+    ProbeResult,
+    ProjectStatus,
+    WorkerCapabilities,
+)
 from blendfarm_worker.agent import WorkerAgent
 from blendfarm_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities, fake_blend
@@ -29,7 +35,7 @@ def client(http):
 
 @pytest.fixture
 def make_agent(http, tmp_path, fake_blender_cmd):
-    def make(name="box-1", **caps):
+    def make(name="box-1", engines=("CYCLES", "EEVEE", "WORKBENCH"), **caps):
         config = WorkerConfig(
             coordinator_url="http://testserver", token=TOKEN, name=name,
             state_dir=tmp_path / name, blender_dir=tmp_path / name / "blender",
@@ -40,6 +46,7 @@ def make_agent(http, tmp_path, fake_blender_cmd):
             capabilities=lambda: WorkerCapabilities.model_validate(capabilities(**caps)),
             blender=StubBlender(fake_blender_cmd),
             claim_wait_s=0,
+            prober=lambda cmd, v: (ProbeResult(blender_version=v, engines=list(engines)), True),
         )
         agent.register()
         return agent

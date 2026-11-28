@@ -26,6 +26,7 @@ from blendfarm_core.schemas import (
 from ..auth import require_token
 from ..db import get_session
 from ..models import Output, Project, Task
+from ..thumbs import make_thumbnail
 from ..scheduler import complete_task, fail_task, frames_present
 from ..views import output_info, task_info
 from .deps import get_or_404, now, settings
@@ -87,6 +88,8 @@ async def upload_output(
     finally:
         await run_in_threadpool(f.close)
     tmp.replace(dest)
+    thumb_rel = f"{task.job_id}/thumbs/{filename}.jpg"
+    has_thumb = await run_in_threadpool(make_thumbnail, dest, settings(request).results_dir / thumb_rel)
 
     # Re-uploading a frame (e.g. after a retry) replaces the earlier record.
     out = session.exec(
@@ -99,6 +102,7 @@ async def upload_output(
         )
     else:
         out.task_id, out.size, out.created_at = task.id, size, now(request)
+    out.thumb_path = thumb_rel if has_thumb else None
     session.add(out)
     session.commit()
     session.refresh(out)

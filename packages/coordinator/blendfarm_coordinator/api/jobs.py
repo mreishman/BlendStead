@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from blendfarm_core.frames import chunk, frame_list
 from blendfarm_core.schemas import (
     Inspection,
+    JobAction,
     JobCreate,
     JobInfo,
     JobStatus,
@@ -23,13 +24,14 @@ from blendfarm_core.schemas import (
     RenderSettings,
     TaskInfo,
     TaskKind,
+    engine_family,
 )
 
 from ..auth import require_token
 from ..db import get_session
 from ..manifest import ManifestError
 from ..models import Job, Output, Project, Task
-from ..scheduler import new_task
+from ..scheduler import cancel_job, delete_job, new_task, pause_job, resume_job, retry_failed
 from ..views import job_info, output_info, task_info
 from .deps import get_or_404, manifest, now, settings
 
@@ -67,6 +69,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         resolution_pct=body.resolution_pct,
         allow_scripts=body.allow_scripts,
     )
+    engine = body.engine or engine_family(insp.engine)
     t = now(request)
     job = Job(
         id=uuid.uuid4().hex,
@@ -79,6 +82,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         frame_step=body.frame_step,
         chunk_size=body.chunk_size,
         settings_json=render_settings.model_dump_json(),
+        engine=engine,
         max_attempts=body.max_attempts,
         created_at=t,
     )
@@ -94,6 +98,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
                 blender_version=version,
                 settings=render_settings,
                 max_attempts=body.max_attempts,
+                engine=engine,
                 now=t,
             )
         )
@@ -117,6 +122,31 @@ def list_jobs(
 @router.get("/{job_id}", response_model=JobInfo)
 def get_job(job_id: str, session: Session = Depends(get_session)) -> JobInfo:
     return job_info(session, get_or_404(session, Job, job_id, "job"))
+
+
+@router.post("/{job_id}/{action}", response_model=JobInfo)
+def control_job(
+    job_id: str, action: JobAction, request: Request, session: Session = Depends(get_session)
+) -> JobInfo:
+    job = get_or_404(session, Job, job_id, "job")
+    t = now(request)
+    {
+        JobAction.PAUSE: pause_job,
+        JobAction.RESUME: resume_job,
+        JobAction.CANCEL: cancel_job,
+        JobAction.RETRY_FAILED: retry_failed,
+    }[action](session, job, t)
+    session.commit()
+    session.refresh(job)
+    return job_info(session, job)
+
+
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_job(job_id: str, request: Request, session: Session = Depends(get_session)) -> None:
+    """Delete the job, its tasks and its result files. Running tasks are told to stop."""
+    job = get_or_404(session, Job, job_id, "job")
+    delete_job(session, job, settings(request).results_dir)
+    session.commit()
 
 
 @router.get("/{job_id}/tasks", response_model=list[TaskInfo])
@@ -146,6 +176,20 @@ def download_output(
     if out.job_id != job_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown output")
     return FileResponse(settings(request).results_dir / out.path, filename=out.filename)
+
+
+@router.get("/{job_id}/outputs/{output_id}/thumb")
+def output_thumb(
+    job_id: str, output_id: str, request: Request, session: Session = Depends(get_session)
+) -> FileResponse:
+    out = get_or_404(session, Output, output_id, "output")
+    if out.job_id != job_id or not out.thumb_path:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no thumbnail")
+    return FileResponse(
+        settings(request).results_dir / out.thumb_path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 class _ZipSink:
