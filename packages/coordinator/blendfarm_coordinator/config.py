@@ -36,12 +36,26 @@ class Settings:
     # Base URL used in notification links; default http://<hostname>:<port>.
     public_url: str | None = None
     notifications: bool = True
+    # Storage policy defaults; the dashboard and API can change them (stored in the database).
+    retention_days: float | None = None
+    max_storage_gb: float | None = None
+    blender_cache_gb: float | None = 30.0
+    upload_expiry_h: float = 24.0  # unfinished uploads older than this are removed
+    cleanup_interval_s: float = 600.0
+    # HTTPS: certificate and key files (PEM). tls_self_signed makes them on first run.
+    tls_cert: Path | None = None
+    tls_key: Path | None = None
 
     @property
     def dashboard_url(self) -> str:
         import socket
 
-        return (self.public_url or f"http://{socket.gethostname()}:{self.port}").rstrip("/")
+        scheme = "https" if self.tls else "http"
+        return (self.public_url or f"{scheme}://{socket.gethostname()}:{self.port}").rstrip("/")
+
+    @property
+    def tls(self) -> bool:
+        return self.tls_cert is not None
 
     @property
     def db_path(self) -> Path:
@@ -80,7 +94,20 @@ class Settings:
             host=host or os.environ.get("BLENDFARM_HOST", "0.0.0.0"),
             port=int(port or os.environ.get("BLENDFARM_PORT", DEFAULT_PORT)),
             public_url=os.environ.get("BLENDFARM_PUBLIC_URL") or None,
+            retention_days=_float_env("BLENDFARM_RETENTION_DAYS"),
+            max_storage_gb=_float_env("BLENDFARM_MAX_STORAGE_GB"),
+            blender_cache_gb=_float_env("BLENDFARM_BLENDER_CACHE_GB", 30.0),
         )
+
+
+def _float_env(name: str, default: float | None = None) -> float | None:
+    """A positive number, or None for 0 / \"off\" / \"none\"."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    if raw.strip().lower() in ("0", "off", "none"):
+        return None
+    return float(raw)
 
 
 def load_or_create_token(data_dir: Path) -> str:

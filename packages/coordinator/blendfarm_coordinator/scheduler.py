@@ -403,6 +403,14 @@ def cancel_job(session: Session, job: Job, now: float) -> None:
     session.add(job)
 
 
+def set_keep(keep: bool):
+    def action(session: Session, job: Job, now: float) -> None:
+        job.keep = keep
+        session.add(job)
+
+    return action
+
+
 def retry_failed(session: Session, job: Job, now: float) -> int:
     """Queue failed and cancelled tasks again with fresh attempts; unblock workers."""
     tasks = session.exec(

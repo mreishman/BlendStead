@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.5 (2026-11-27). Phases 1–5 built.
+> Status: design blueprint, v0.6 (2026-11-28). Phases 1–6 built.
 
 ## 0. Decisions at a glance
 
@@ -86,7 +86,7 @@
 - Main loop: `POST /api/workers/{id}/claim` (long-poll, 30 s) → make sure the Blender version is ready → make sure the project is ready (download and extract, cached by hash) → render → upload outputs → report done.
 - Sends a heartbeat every 10 s with progress (current frame, samples done, memory use).
 - Answers commands carried in the heartbeat response: `cancel`, `drain`, `shutdown`, `purge-cache`.
-- Runs as a service: Windows via Task Scheduler or NSSM, Linux via systemd, macOS via launchd. Section 11 has installers.
+- Runs as a service: Windows via Task Scheduler, Linux via a systemd user unit (with lingering for boot), macOS via a launchd agent. `blendfarm service install worker|coordinator` writes and registers them (phase 6); the service runs as the installing user, with `BLENDFARM_*` settings in a file only that user can read.
 
 ### 3.3 Web dashboard
 - Server-rendered **Jinja2** with one small dependency-free script (`static/app.js`) instead of HTMX + Alpine.js. It re-fetches HTML fragments when an SSE event names them, and handles actions and chunked uploads. Nothing has to be downloaded or vendored, which suits an offline LAN. No JS build step, and the coordinator ships as one Python package.
@@ -115,6 +115,15 @@
   3. Upload with `urllib` (standard library only, so the add-on needs no extra Python packages), then submit using the scene's current settings, overridable in the panel.
   4. Show job progress in the panel by polling every 5 s while it is visible. "Open in dashboard" and "Download results to…" buttons.
 - Packaged as a Blender **extension** (`blender_manifest.toml`) for Blender 4.2 and later.
+- **As built (Phase 6):**
+  - **Where it lives:** `addon/blendfarm_submitter` holds `farm.py` (urllib client and a minimal standard-library mDNS query), `packing.py`, `jobs.py` (background threads; no bpy) and `__init__.py` (UI).
+  - **Packing:**
+    - Pack runs `blender -b --factory-startup` on the saved file: `make_paths_relative`, `pack_libraries`, `pack_all`, then save a copy. Files that stay external are reported as warnings.
+    - Zip collects `bpy.utils.blend_paths()`, expanding folders, UDIM and `#` patterns. It refuses files outside the .blend's folder.
+    - Assets bundled with Blender (`datafiles/assets`, e.g. the default scene's Grease Pencil brushes) are ignored by both the packer and the inspector.
+  - **Not done:** Blender Asset Tracer was not needed.
+  - **Polling and Blender version:** jobs are polled every 5 s only while the panel is drawn. By default the job asks for the exact Blender release that is submitting.
+  - **Online access:** Blender's "Allow Online Access" setting is respected for public addresses only. A coordinator on a private, loopback or `.local` address is always allowed.
 
 ### 3.6 CLI (`blendfarm`)
 - `blendfarm submit scene.blend --frames 1-250 --chunk 10`
@@ -348,7 +357,16 @@ data/
     final/image.exr, image.png
     thumbs/...
   blender-cache/                  # optional LAN peer cache (phase 4)
+  tls/cert.pem, key.pem           # --https (phase 6)
 ```
+
+**Retention (phase 6):** a `Cleaner` runs every 10 minutes (and on `POST /api/storage/cleanup`, with `dry_run`). The policy is stored in the `farm_settings` table, with `BLENDFARM_*` env defaults. In order, it removes:
+1. Uploads older than 24 h.
+2. Finished jobs past `retention_days`, and projects no job uses that are past it too.
+3. While results, projects and uploads exceed `max_storage_gb`: the oldest finished jobs, then unused projects.
+4. LAN Blender builds above `blender_cache_gb` (30 GB by default), least recently served first.
+
+Active jobs and jobs with `keep` are never removed. A pass reports `over_limit` when that leaves it above the limit.
 
 ---
 
@@ -436,7 +454,11 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 
 - The coordinator listens on `0.0.0.0:8420` (configurable). Workers and clients find it with mDNS `_blendfarm._tcp.local`, or by URL.
 - **One shared token** is created on first run (`secrets.token_urlsafe(32)`) and printed or shown in the dashboard. Workers, the add-on, the CLI and MCP all send it as a Bearer token. The dashboard logs in with the same token and keeps it in a cookie (HttpOnly, SameSite=Strict).
-- Optional HTTPS with a self-signed certificate (phase 6). By default it is plain HTTP, which is acceptable on a trusted LAN. The dashboard says so.
+- Optional HTTPS with a self-signed certificate (phase 6). By default it is plain HTTP, which is acceptable on a trusted LAN. The login page says so.
+  - **As built:** `--https` makes an ECDSA P-256 certificate in `data/tls/` with every local address and hostname in its SANs.
+  - **Trust by fingerprint:** clients pin its SHA-256 fingerprint (`BLENDFARM_CERT_SHA256`; mDNS TXT `tls=1 sha256=...`). The pinned certificate becomes the only trusted root, and the hostname is not checked.
+  - **Other options:** `--cert/--key` for your own certificate, with `BLENDFARM_CA_CERT` on clients. The login cookie becomes `Secure`.
+  - **Antivirus HTTPS scanning:** it re-signs even loopback TLS (seen with Avast on the build machine), which correctly fails the pin. The error names the foreign issuer.
 - Safety measures even on a trusted LAN:
   - Safe zip extraction (no absolute paths, no `..`, limit on extracted size, limit on file count).
   - Blender downloads limited to blender.org and its configured official mirrors, checked with SHA256 (mirror checksums confirmed by a second mirror).
@@ -516,7 +538,7 @@ blendfarm/
 | **3. Dashboard + multi-worker** | HTMX dashboard (upload, jobs, detail, workers), SSE, retries, worker blocking, cancel and pause, mDNS, capability probe, EEVEE support, `--disable-autoexec` | 3 mixed-OS workers render one animation together, with live progress in the browser |
 | **4. Tiles + speed** | Tile split with overlap margins, per-tile denoise, merge task (OpenImageIO), odd-resolution tests, Blender pre-fetch, LAN peer cache, cache-affinity scheduling, adaptive chunk size | A 4×4 Cycles still renders across workers with no seams |
 | **5. AI + notifications** | MCP server (tools, resources, prompts, `get_preview` image), CLI, webhooks (ntfy, Discord, generic), browser notifications, MP4 post-process | Claude Code can submit, watch, inspect a preview and download a render on its own |
-| **6. Add-on + polish** | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
+| **6. Add-on + polish** ✅ | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
 
 The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
 
@@ -540,6 +562,7 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 | EEVEE headless on Linux | Capability probe, `xvfb-run` fallback, scheduler skips workers that fail the probe |
 | Large projects (tens of GB) moving over the LAN | Projects cached by hash on workers; Range resume; optional shared drive later |
 | Projects not self-contained | Health check before submit; add-on packer |
+| Antivirus HTTPS scanning re-signs TLS | Fingerprint pinning fails closed with a message naming the issuer; exclude the coordinator or keep HTTP |
 | Add-on-dependent scenes | Inspector warns; automatic add-on install is a later extension |
 | Worker sleep or power-off mid-task | Leases plus per-frame uploads; only the unfinished frames are re-rendered |
 

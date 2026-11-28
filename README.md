@@ -2,7 +2,7 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Phase 5 (AI agents, CLI, notifications).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendfarm` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack).
+**Status: Phase 6 (Blender add-on, services, storage limits, HTTPS).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendfarm` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
 
 ## Layout
 
@@ -11,6 +11,9 @@ A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](
 | `packages/core` | Shared API schemas, REST client, `.blend` header parser, frame lists, safe zip extraction, resumable downloads |
 | `packages/coordinator` | FastAPI coordinator: uploads, projects, jobs, task queue with leases and retries, Blender release manifest |
 | `packages/worker` | Worker agent: Blender download and cache, project cache, runs Blender and uploads frames |
+| `packages/cli` | `blendfarm` command-line client, including `blendfarm service` installers |
+| `packages/mcp` | `blendfarm-mcp` MCP server for AI agents |
+| `addon/blendfarm_submitter` | Blender extension (4.2+): submit, follow and download from inside Blender |
 
 ## Setup
 
@@ -144,6 +147,79 @@ Set `BLENDFARM_PUBLIC_URL` on the coordinator if the links in notifications shou
 ## Video
 
 Tick "Also make an MP4" on the render form, or pass `--video` to the CLI or `make_video` to the API or MCP. After the last frame, a worker turns the frames into an H.264 MP4 with Blender's own sequencer, at the scene's frame rate. The frames must be PNG, JPEG or TIFF: EXR frames are linear light and would need colour management first.
+
+## Blender add-on
+
+Build the extension once (any Blender 4.2 or later):
+
+```powershell
+blender --command extension build --source-dir addon/blendfarm_submitter --output-dir dist
+```
+
+In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendfarm_submitter-0.6.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
+
+The panel is in **Render Properties > BlendFarm**; **File > Submit to BlendFarm** does the same.
+- **Package:**
+  - **Pack into .blend** runs a second Blender in the background. It makes paths relative, packs images, sounds, fonts and linked libraries into a copy, and leaves your open file alone.
+  - **Zip project folder** sends the .blend with every file it uses from its folder. Use it for things that cannot be packed: simulation and geometry-node bakes, VDB volumes, Alembic or USD caches, and image sequences. Files outside the .blend's folder stop the submit with a message.
+- **Render:** an animation (the scene's range or your own, chunks sized automatically or by you, optionally an MP4), or the current frame as a Cycles still in tiles.
+- **Options:** by default the farm renders with the same Blender version you are running.
+
+After **Submit**, the panel shows the upload, then the job's progress while the panel is on screen. You can pause, cancel or retry the job, open it in the dashboard, or **Download** the frames (and video) into `//farm_renders/<job>/`.
+
+The add-on uses only Python's standard library, so it needs no extra packages. Blender's "Allow Online Access" setting does not block a coordinator on your local network.
+
+## Storage
+
+Uploaded projects and rendered frames stay on the coordinator until you delete them or a rule removes them. Set the rules on the dashboard's **Storage** page, with `blendfarm storage policy`, or with environment variables at start-up:
+- **Age limit** (`BLENDFARM_RETENTION_DAYS`): finished jobs older than this are removed, counted from when they finished. Projects no job uses any more go after the same time.
+- **Size limit** (`BLENDFARM_MAX_STORAGE_GB`): over it, the oldest finished jobs go first, then unused projects.
+- **Blender builds** (`BLENDFARM_BLENDER_CACHE_GB`, default 30): the coordinator's copies of Blender for LAN workers; the least recently used go first.
+
+The rules are off by default, except the 30 GB limit for Blender builds. What the rules never remove:
+- Queued, running and paused jobs.
+- Jobs marked **Keep** (on the job page, or `blendfarm keep <job>`).
+- The projects those jobs use.
+
+Unfinished uploads are removed after a day. Cleanup runs every 10 minutes. **Preview cleanup** and `blendfarm storage cleanup --dry-run` list what would go without removing anything.
+
+## Run as a service
+
+`blendfarm service` makes a worker or the coordinator start by itself. It installs a Task Scheduler task on Windows, a systemd user service on Linux, or a launchd agent on macOS:
+
+```powershell
+uv run blendfarm --token <token> service install worker -- --name gpu-box
+```
+
+```powershell
+uv run blendfarm service install coordinator
+```
+
+- **When it starts:** `--start boot` (the default) starts the service at power-on, before anyone logs in. On Windows that needs an administrator terminal; on Linux it turns on systemd "lingering". `--start logon` starts it when you log in. macOS services always start at login, so turn on automatic login for a render box.
+- **Settings:**
+  - Arguments after `--` go to the program.
+  - The `BLENDFARM_*` variables set in your terminal, plus `--token` for a worker, are saved for the service. They go in a file only you can read.
+  - `--print` shows the files without installing anything.
+- **Running user:** the service runs as you, so it uses the same data folder and Blender downloads as running the command by hand.
+
+Check on it with `blendfarm service status worker`, and remove it with `blendfarm service uninstall worker`. Logs go to `%LOCALAPPDATA%\BlendFarm\services` on Windows, `~/Library/Application Support/BlendFarm/services` on macOS, and `journalctl --user -u blendfarm-worker` on Linux.
+
+## HTTPS
+
+On a home network you trust, plain HTTP is fine, and the login page says when a connection is not encrypted. To encrypt traffic:
+
+```powershell
+uv run blendfarm-coordinator --https
+```
+
+The first run makes a self-signed certificate in the coordinator's data folder and prints its SHA-256 fingerprint. `--show-cert` prints the fingerprint again. Clients trust that exact certificate by its fingerprint, with no certificate authority or per-machine install:
+- **Workers and the CLI that find the coordinator by mDNS** get the fingerprint automatically.
+- **Workers and the CLI given a URL:** set `BLENDFARM_CERT_SHA256` to the fingerprint and use the `https://` URL.
+- **The Blender add-on:** **Find** fills the fingerprint in, or paste it into the add-on preferences.
+- **Browsers** warn about a self-signed certificate once; accept it for this address.
+- **Your own certificate:** `--cert cert.pem --key key.pem`. Clients then need it trusted by the operating system, or `BLENDFARM_CA_CERT=<ca.pem>`.
+
+Antivirus "HTTPS scanning" (Avast, for example) re-signs encrypted connections, even to this computer, so the fingerprint no longer matches and clients refuse to connect. The error says so. Exclude the coordinator's address from HTTPS scanning, or keep plain HTTP.
 
 ## Test
 

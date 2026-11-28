@@ -1,0 +1,29 @@
+{% set u = info.usage %}{% set p = info.policy %}
+{% set limit = (p.max_storage_gb * 1024**3) if p.max_storage_gb else None %}
+{% set scale = [info.farm_bytes, limit or 0] | max %}
+<div class="usage">
+  <p class="usage-total"><span class="usage-number">{{ info.farm_bytes | size }}</span>
+    {% if limit %}of {{ limit | size }} allowed{% else %}used, no size limit{% endif %}</p>
+  <div class="usage-bar" role="img"
+       aria-label="Rendered results {{ u.results_bytes | size }}, projects {{ u.projects_bytes | size }}, unfinished uploads {{ u.uploads_bytes | size }}">
+    {% if scale %}
+    <span class="seg seg-results" style="width: {{ 100 * u.results_bytes / scale }}%"></span>
+    <span class="seg seg-projects" style="width: {{ 100 * u.projects_bytes / scale }}%"></span>
+    <span class="seg seg-uploads" style="width: {{ 100 * u.uploads_bytes / scale }}%"></span>
+    {% if limit and limit < info.farm_bytes %}<span class="limit-mark" style="left: {{ 100 * limit / scale }}%"></span>{% endif %}
+    {% endif %}
+  </div>
+  <ul class="usage-legend">
+    <li><span class="key seg-results"></span>Rendered results {{ u.results_bytes | size }}</li>
+    <li><span class="key seg-projects"></span>Projects {{ u.projects_bytes | size }}</li>
+    <li><span class="key seg-uploads"></span>Unfinished uploads {{ u.uploads_bytes | size }}</li>
+  </ul>
+  <p class="muted">Blender builds kept for workers: {{ u.blender_cache_bytes | size }}{% if p.blender_cache_gb %} of {{ (p.blender_cache_gb * 1024**3) | size }} allowed{% endif %}.
+    Free on this disk: {{ u.disk_free_bytes | size }}.</p>
+  {% if info.last_cleanup %}{% set c = info.last_cleanup %}
+  <p class="muted">Last cleanup {{ c.finished_at | ago }}:
+    {% if c.jobs or c.projects or c.uploads or c.blender_builds %}removed {{ c.jobs | length }} jobs, {{ c.projects | length }} projects{% if c.uploads %}, {{ c.uploads }} unfinished uploads{% endif %}{% if c.blender_builds %}, {{ c.blender_builds | length }} Blender builds{% endif %} ({{ c.freed_bytes | size }}).
+    {% else %}nothing to remove.{% endif %}
+    {% if c.over_limit %}<span class="bad">Still over the limit: everything left is running, queued or kept.</span>{% endif %}</p>
+  {% endif %}
+</div>

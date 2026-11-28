@@ -232,6 +232,7 @@ label.check input { width: auto; }
 .login p { color: var(--muted); }
 .login form { display: grid; gap: 0.5rem; margin-top: 1.5rem; }
 .login button { justify-self: start; margin-top: 0.5rem; }
+.login .login-note { margin-top: 1.75rem; font-size: 0.85rem; }
 
 /* ---------------------------------------------------------------- dialog, live */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0; width: min(64rem, 94vw); max-height: 85vh; }
@@ -253,3 +254,21 @@ dialog pre { margin: 0; padding: 1rem; overflow: auto; max-height: calc(85vh - 4
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- storage */
+.usage { max-width: 52rem; }
+.usage-total { margin: 0 0 0.6rem; color: var(--muted); }
+.usage-number { font-family: var(--display); font-size: 2rem; color: var(--text); margin-right: 0.4rem; }
+.usage-bar { position: relative; display: flex; height: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.usage-bar .seg { height: 100%; }
+.seg-results { background: var(--accent); }
+.seg-projects { background: var(--done); }
+.seg-uploads { background: var(--paused); }
+.usage-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; list-style: none; padding: 0; margin: 0.6rem 0 1rem; font-size: 0.9rem; }
+.usage-legend .key { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.45rem; vertical-align: -1px; }
+.cleanup-result { margin-top: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.cleanup-result p { margin: 0; }
+.cleanup-result ul { margin: 0.5rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+.kept { color: var(--done); }
+.hint.after-actions { margin-top: 0.75rem; }
+.usage-bar .limit-mark { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--fail); }

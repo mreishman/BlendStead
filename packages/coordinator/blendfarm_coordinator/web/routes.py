@@ -215,7 +215,7 @@ def _nav_counts(session: Session, request: Request) -> dict:
 
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, next: str = "/", error: str | None = None) -> HTMLResponse:
-    return _render(request, "login.html", next=next, error=error)
+    return _render(request, "login.html", next=next, error=error, plain_http=request.url.scheme == "http")
 
 
 @router.post("/login")
@@ -223,10 +223,12 @@ def login(request: Request, token: str = Form(...), next: str = Form("/")) -> Re
     if not next.startswith("/") or next.startswith("//"):
         next = "/"
     if not token_ok(request, token):
-        return _render(request, "login.html", next=next, error="That token does not match this farm.")
+        return _render(request, "login.html", next=next, error="That token does not match this farm.",
+                       plain_http=request.url.scheme == "http")
     resp = RedirectResponse(next, status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
-        COOKIE, token.strip(), max_age=30 * 86400, httponly=True, samesite="strict", path="/"
+        COOKIE, token.strip(), max_age=30 * 86400, httponly=True, samesite="strict", path="/",
+        secure=request.url.scheme == "https",
     )
     return resp
 
@@ -327,6 +329,25 @@ def webhooks_fragment(request: Request, session: Session = Depends(get_session))
     _fragment_guard(request)
     hooks = [webhook_info(h) for h in session.exec(select(Webhook).order_by(Webhook.created_at))]
     return _render(request, "_webhooks.html", hooks=hooks)
+
+
+def _storage(request: Request, session: Session):
+    from ..storage import storage_info
+
+    return storage_info(session, request.app.state.settings, request.app.state.cleaner.last)
+
+
+@router.get("/storage", response_class=HTMLResponse)
+def storage_page(request: Request, session: Session = Depends(get_session)) -> Response:
+    if not _logged_in(request):
+        return _login_redirect(request)
+    return _render(request, "storage.html", page="storage", info=_storage(request, session), **_nav_counts(session, request))
+
+
+@router.get("/ui/storage", response_class=HTMLResponse)
+def storage_fragment(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+    _fragment_guard(request)
+    return _render(request, "_storage.html", info=_storage(request, session))
 
 
 @router.get("/ui/nav", response_class=HTMLResponse)

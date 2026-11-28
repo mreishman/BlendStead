@@ -13,6 +13,7 @@
       {% if job.mode == "tiled" %}<span>{{ job.tiles_done }} of {{ job.tile_rows * job.tile_cols }} tiles{% if job.frames_done %}, stitched{% endif %}</span>
       {% else %}<span>{{ job.frames_done }} of {{ job.frames_total }} frames</span>{% endif %}
       {% if job.started_at %}<span>{{ duration(job.started_at, job.finished_at) }} elapsed</span>{% endif %}
+      {% if job.keep %}<span class="kept">Kept: cleanup leaves it alone</span>{% endif %}
     </p>
   </div>
   <div class="actions">
@@ -23,6 +24,9 @@
     {% if can.retry %}<button type="button" data-post="/api/jobs/{{ job.id }}/retry-failed">Retry failed frames</button>{% endif %}
     {% if can.cancel %}<button type="button" class="danger" data-post="/api/jobs/{{ job.id }}/cancel"
         data-confirm="Cancel this render? Frames already rendered are kept.">Cancel render</button>{% endif %}
+    {% if job.keep %}<button type="button" class="quiet" data-post="/api/jobs/{{ job.id }}/unkeep">Stop keeping</button>
+    {% else %}<button type="button" class="quiet" data-post="/api/jobs/{{ job.id }}/keep"
+        title="Automatic cleanup never removes a kept job">Keep</button>{% endif %}
     <button type="button" class="danger quiet" data-delete="/api/jobs/{{ job.id }}" data-redirect="/"
         data-confirm="Delete this job and its rendered frames? This cannot be undone.">Delete job</button>
   </div>

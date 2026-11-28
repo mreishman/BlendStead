@@ -286,4 +286,59 @@ document.addEventListener("change", (e) => {
   form.querySelectorAll(".mode-animation").forEach((el) => { el.hidden = tiled; });
 });
 
+function fmtSize(n) {
+  for (const unit of ["B", "KB", "MB", "GB"]) {
+    if (n < 1024 || unit === "GB") return unit === "B" ? `${n} B` : `${n.toFixed(1)} ${unit}`;
+    n /= 1024;
+  }
+}
+
+// Storage rules: empty boxes mean "no limit".
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("#storage-form");
+  if (!form) return;
+  e.preventDefault();
+  const body = {};
+  for (const name of ["retention_days", "max_storage_gb", "blender_cache_gb"]) {
+    const value = parseFloat(form.elements[name].value);
+    body[name] = value > 0 ? value : null;
+  }
+  const errorBox = document.getElementById("storage-error");
+  try {
+    await call("PUT", "/api/storage/policy", body);
+    errorBox.hidden = true;
+    refreshAll();
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+  }
+});
+document.addEventListener("click", async (e) => {
+  if (e.target.id !== "cleanup-preview") return;
+  const box = document.getElementById("cleanup-result");
+  e.target.disabled = true;
+  try {
+    const r = await call("POST", "/api/storage/cleanup?dry_run=true");
+    const items = [...r.jobs.map((j) => "Job " + j), ...r.projects.map((p) => "Project " + p),
+                   ...r.blender_builds.map((b) => "Blender build " + b)];
+    if (r.uploads) items.push(r.uploads + " unfinished upload(s)");
+    box.replaceChildren();
+    const head = document.createElement("p");
+    head.textContent = items.length
+      ? `The saved rules would remove ${items.length} item(s), freeing ${fmtSize(r.freed_bytes)}:`
+      : "The saved rules would remove nothing right now.";
+    box.append(head);
+    if (items.length) {
+      const list = document.createElement("ul");
+      for (const text of items.slice(0, 50)) { const li = document.createElement("li"); li.textContent = text; list.append(li); }
+      box.append(list);
+    }
+    box.hidden = false;
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    e.target.disabled = false;
+  }
+});
+
 document.addEventListener("DOMContentLoaded", () => { connect(); setupUpload(); setupNotifyToggle(); });

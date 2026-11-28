@@ -235,6 +235,8 @@ class JobAction(StrEnum):
     RESUME = "resume"
     CANCEL = "cancel"
     RETRY_FAILED = "retry-failed"
+    KEEP = "keep"  # never removed by automatic cleanup
+    UNKEEP = "unkeep"
 
 
 class TaskStatus(StrEnum):
@@ -286,6 +288,7 @@ class JobInfo(BaseModel):
     frames_done: int
     progress: float
     error: str | None = None
+    keep: bool = False  # exempt from automatic cleanup
     created_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -456,3 +459,48 @@ class WebhookInfo(BaseModel):
     last_sent_at: datetime | None = None
 
 HeartbeatRequest.model_rebuild()
+
+
+# --------------------------------------------------------------------------- storage
+
+
+class StoragePolicy(BaseModel):
+    """What automatic cleanup removes. ``None`` turns a limit off."""
+
+    # Finished jobs (done, failed, cancelled) and unused projects older than this are removed.
+    retention_days: float | None = Field(default=None, gt=0)
+    # Results + projects + uploads above this: remove the oldest finished jobs first.
+    max_storage_gb: float | None = Field(default=None, gt=0)
+    # The coordinator's LAN copies of Blender builds; least recently used go first.
+    blender_cache_gb: float | None = Field(default=None, gt=0)
+
+
+class StorageUsage(BaseModel):
+    results_bytes: int
+    projects_bytes: int
+    uploads_bytes: int
+    blender_cache_bytes: int
+    disk_free_bytes: int
+
+    @property
+    def farm_bytes(self) -> int:  # what max_storage_gb limits
+        return self.results_bytes + self.projects_bytes + self.uploads_bytes
+
+
+class CleanupReport(BaseModel):
+    dry_run: bool
+    jobs: list[str] = Field(default_factory=list)  # "name (id)"
+    projects: list[str] = Field(default_factory=list)
+    uploads: int = 0
+    blender_builds: list[str] = Field(default_factory=list)
+    freed_bytes: int = 0
+    # Still above max_storage_gb after removing everything allowed (running or kept jobs).
+    over_limit: bool = False
+    finished_at: datetime
+
+
+class StorageInfo(BaseModel):
+    policy: StoragePolicy
+    usage: StorageUsage
+    farm_bytes: int
+    last_cleanup: CleanupReport | None = None

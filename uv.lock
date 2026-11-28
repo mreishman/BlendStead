@@ -77,6 +77,7 @@ version = "0.1.0"
 source = { editable = "packages/coordinator" }
 dependencies = [
     { name = "blendfarm-core" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "jinja2" },
     { name = "pillow" },
@@ -89,6 +90,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "blendfarm-core", editable = "packages/core" },
+    { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "pillow", specifier = ">=10.4" },

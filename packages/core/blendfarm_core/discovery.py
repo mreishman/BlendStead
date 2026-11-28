@@ -21,16 +21,28 @@ class FoundCoordinator:
     name: str
     urls: list[str]  # one per advertised address; some may be virtual adapters
     version: str | None
+    cert_sha256: str | None = None  # set when the coordinator uses HTTPS
 
     def reachable_url(self, timeout_s: float = 1.5) -> str | None:
-        """First advertised address that answers /api/health from here."""
+        """First advertised address that answers /api/health from here.
+
+        For an HTTPS coordinator the advertised certificate fingerprint is pinned
+        for this process, so later clients trust that certificate.
+        """
+        import ssl
+
         import httpx
 
+        from .net import coordinator_verify, pin_coordinator_cert
+
+        if self.cert_sha256:
+            pin_coordinator_cert(self.cert_sha256)
         for url in _same_subnet_first(self.urls):
             try:
-                if httpx.get(f"{url}/api/health", timeout=timeout_s).status_code == 200:
+                verify = coordinator_verify(url)
+                if httpx.get(f"{url}/api/health", timeout=timeout_s, verify=verify).status_code == 200:
                     return url
-            except httpx.HTTPError:
+            except (httpx.HTTPError, ssl.SSLError, OSError):
                 continue
         return None
 
@@ -72,7 +84,7 @@ def _same_subnet_first(urls: list[str]) -> list[str]:
 class Advertiser:
     """Announce the coordinator; call close() on shutdown."""
 
-    def __init__(self, port: int, version: str, host: str = "0.0.0.0"):
+    def __init__(self, port: int, version: str, host: str = "0.0.0.0", cert_sha256: str | None = None):
         from zeroconf import ServiceInfo, Zeroconf
 
         addresses = local_ipv4_addresses() if host in ("0.0.0.0", "") else [host]
@@ -87,7 +99,8 @@ class Advertiser:
             f"BlendFarm on {hostname}.{SERVICE_TYPE}",
             addresses=[socket.inet_aton(a) for a in addresses],
             port=port,
-            properties={"version": version, "path": "/"},
+            properties={"version": version, "path": "/",
+                        **({"tls": "1", "sha256": cert_sha256} if cert_sha256 else {})},
             server=f"{hostname}.local.",
         )
         self._zc = Zeroconf()
@@ -114,9 +127,10 @@ def discover(timeout_s: float = 5.0) -> list[FoundCoordinator]:
             if not info or not info.parsed_addresses():
                 return
             addresses = sorted(info.parsed_addresses(), key=lambda a: ":" in a)  # IPv4 first
-            urls = [f"http://{f'[{a}]' if ':' in a else a}:{info.port}" for a in addresses]
             props = {k.decode(): (v.decode() if v else None) for k, v in info.properties.items()}
-            found[name] = FoundCoordinator(name, urls, props.get("version"))
+            scheme = "https" if props.get("tls") == "1" else "http"
+            urls = [f"{scheme}://{f'[{a}]' if ':' in a else a}:{info.port}" for a in addresses]
+            found[name] = FoundCoordinator(name, urls, props.get("version"), props.get("sha256"))
             first.set()
 
         def update_service(self, zc: Zeroconf, type_: str, name: str) -> None:

@@ -122,6 +122,7 @@ def job_info(session: Session, j: Job) -> JobInfo:
         frames_done=frames_done,
         progress=round(progress, 4),
         error=j.error,
+        keep=j.keep,
         created_at=ts(j.created_at),  # type: ignore[arg-type]
         started_at=ts(j.started_at),
         finished_at=ts(j.finished_at),

@@ -32,7 +32,7 @@ from ..auth import require_token
 from ..db import get_session
 from ..manifest import ManifestError
 from ..models import Job, Output, Project, Task
-from ..scheduler import cancel_job, delete_job, new_task, pause_job, resume_job, retry_failed
+from ..scheduler import cancel_job, delete_job, new_task, pause_job, resume_job, retry_failed, set_keep
 from ..tiles import parse_grid, render_size, split
 from ..views import job_info, output_info, task_info
 from .deps import get_or_404, manifest, now, settings
@@ -188,6 +188,8 @@ def control_job(
         JobAction.RESUME: resume_job,
         JobAction.CANCEL: cancel_job,
         JobAction.RETRY_FAILED: retry_failed,
+        JobAction.KEEP: set_keep(True),
+        JobAction.UNKEEP: set_keep(False),
     }[action](session, job, t)
     session.commit()
     session.refresh(job)

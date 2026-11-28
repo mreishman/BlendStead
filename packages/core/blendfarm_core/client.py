@@ -58,7 +58,12 @@ class FarmClient:
     ):
         self._auth = {"Authorization": f"Bearer {token}"}
         self._owns_http = http is None
-        self._http = http or httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout)
+        if http is None:
+            from .net import coordinator_verify
+
+            http = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout,
+                                verify=coordinator_verify(base_url))
+        self._http = http
 
     def close(self) -> None:
         if self._owns_http:

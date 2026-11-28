@@ -24,9 +24,16 @@ def samples(scene):
     return None
 
 
+def bundled_asset(path):
+    """Assets that ship with Blender (e.g. the default scene's Grease Pencil brushes)."""
+    return "datafiles/assets/" in bpy.path.abspath(path).replace("\\", "/").lower()
+
+
 def file_problems():
     missing, absolute = [], []
     for path in sorted(set(bpy.utils.blend_paths(absolute=False, packed=False, local=False))):
+        if bundled_asset(path):
+            continue  # every Blender has them; not needed for rendering
         if not path.startswith("//"):
             absolute.append(path)
         if any(token in path for token in ("#", "<UDIM>", "<UVTILE>")):

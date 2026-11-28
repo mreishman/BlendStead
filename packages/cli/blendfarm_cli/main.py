@@ -7,6 +7,7 @@ set) and ``--token`` / ``BLENDFARM_TOKEN``.
 from __future__ import annotations
 
 import sys
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -304,6 +305,159 @@ def hooks_remove(hook: str) -> None:
     """Delete a webhook."""
     farm()._request("DELETE", f"/api/webhooks/{_hook_id(hook)}")
     typer.echo("Removed.")
+
+
+# --------------------------------------------------------------------------- keep / storage
+
+
+@app.command()
+def keep(job: str) -> None:
+    """Never remove this job's results in automatic cleanup."""
+    _control(job, "keep")
+
+
+@app.command()
+def unkeep(job: str) -> None:
+    """Let automatic cleanup remove this job again once it is old enough."""
+    _control(job, "unkeep")
+
+
+storage_app = typer.Typer(help="Disk use on the coordinator, and when old results are removed.", no_args_is_help=True)
+app.add_typer(storage_app, name="storage")
+
+
+def _gb(n: int) -> str:
+    return f"{n / 1024**3:.1f} GB"
+
+
+@storage_app.command("show")
+def storage_show() -> None:
+    """Disk use and the cleanup policy."""
+    from blendfarm_core.schemas import StorageInfo
+
+    info = StorageInfo.model_validate(farm()._request("GET", "/api/storage"))
+    u, p = info.usage, info.policy
+    typer.echo(f"Results {_gb(u.results_bytes)}, projects {_gb(u.projects_bytes)}, uploads {_gb(u.uploads_bytes)}"
+               f" = {_gb(info.farm_bytes)}" + (f" of {p.max_storage_gb:g} GB allowed" if p.max_storage_gb else ""))
+    typer.echo(f"Blender builds for LAN workers {_gb(u.blender_cache_bytes)}"
+               + (f" of {p.blender_cache_gb:g} GB allowed" if p.blender_cache_gb else ""))
+    typer.echo(f"Free on the coordinator's disk: {_gb(u.disk_free_bytes)}")
+    typer.echo("Finished jobs are removed after "
+               + (f"{p.retention_days:g} days" if p.retention_days else "never (no age limit)"))
+    if info.last_cleanup:
+        c = info.last_cleanup
+        typer.echo(f"Last cleanup {c.finished_at:%Y-%m-%d %H:%M}: {len(c.jobs)} jobs, {len(c.projects)} projects, "
+                   f"{len(c.blender_builds)} Blender builds, {_gb(c.freed_bytes)} freed")
+
+
+@storage_app.command("policy")
+def storage_policy(
+    days: Annotated[float, typer.Option(help="Remove finished jobs older than this; 0 = never.")] = 0,
+    max_gb: Annotated[float, typer.Option(help="Keep results + projects under this; 0 = no limit.")] = 0,
+    blender_gb: Annotated[float, typer.Option(help="Keep LAN Blender builds under this; 0 = no limit.")] = 30,
+) -> None:
+    """Set when old results are removed (replaces the whole policy)."""
+    body = {"retention_days": days or None, "max_storage_gb": max_gb or None, "blender_cache_gb": blender_gb or None}
+    farm()._request("PUT", "/api/storage/policy", json=body)
+    storage_show()
+
+
+@storage_app.command("cleanup")
+def storage_cleanup(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Only list what would be removed.")] = False,
+) -> None:
+    """Apply the policy now instead of waiting for the next automatic pass."""
+    from blendfarm_core.schemas import CleanupReport
+
+    r = CleanupReport.model_validate(farm()._request("POST", "/api/storage/cleanup", params={"dry_run": dry_run}))
+    verb = "Would remove" if r.dry_run else "Removed"
+    typer.echo(f"{verb} {len(r.jobs)} jobs, {len(r.projects)} projects, {r.uploads} unfinished uploads, "
+               f"{len(r.blender_builds)} Blender builds: {_gb(r.freed_bytes)}")
+    for name in r.jobs + r.projects + r.blender_builds:
+        typer.echo(f"  {name}")
+    if r.over_limit:
+        typer.secho("Still over the size limit: the rest is running, queued or kept.", fg="yellow")
+
+
+# --------------------------------------------------------------------------- services
+
+service_app = typer.Typer(help="Start the worker or coordinator automatically (at boot or login).",
+                          no_args_is_help=True)
+app.add_typer(service_app, name="service")
+class ServiceRole(StrEnum):
+    worker = "worker"
+    coordinator = "coordinator"
+
+
+class StartAt(StrEnum):
+    boot = "boot"
+    logon = "logon"
+
+
+Role = Annotated[ServiceRole, typer.Argument(help="worker or coordinator")]
+
+
+def _service(role: str, start: str | None, args: list[str], env: list[str] | None):
+    from . import service
+
+    start = start or ("logon" if sys.platform == "darwin" else "boot")
+    extra = {}
+    for item in env or []:
+        key, sep, value = item.partition("=")
+        if not sep:
+            raise typer.BadParameter(f"--env takes KEY=VALUE, got {item!r}")
+        extra[key] = value
+    program = [service.find_program(role), *args]
+    return service.Service(role, start, program, service.service_env(role, _state.get("token"), extra))
+
+
+@service_app.command("install", context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
+def service_install(
+    ctx: typer.Context,
+    role: Role,
+    start: Annotated[StartAt | None, typer.Option(help="When to start (default: boot; logon on macOS).")] = None,
+    env: Annotated[list[str] | None, typer.Option(help="Extra KEY=VALUE for the service; repeatable.")] = None,
+    show: Annotated[bool, typer.Option("--print", help="Show the files it would write, change nothing.")] = False,
+) -> None:
+    """Install and start a service. Arguments after -- go to the program, e.g. -- --name gpu-box.
+
+    BLENDFARM_* variables set now (and --token) are saved for the service.
+    """
+    from . import service
+
+    try:
+        svc = _service(role.value, start.value if start else None, list(ctx.args), env)
+        if show:
+            for path, text in svc.files().items():
+                typer.secho(f"# {path}", fg="cyan")
+                token = svc.env.get("BLENDFARM_TOKEN")
+                typer.echo(text.replace(token, "<token>") if token else text)
+            return
+        for line in service.install(svc):
+            typer.echo(line)
+    except service.ServiceError as exc:
+        fail(str(exc))
+    typer.echo(f"Runs: {service.describe_command(svc.program)}")
+    typer.echo(f"Settings saved: {', '.join(sorted(svc.env)) or 'none'}")
+    typer.echo(f"Log: {svc.log_file}" if sys.platform != "linux" else f"Log: journalctl --user -u {svc.name}")
+
+
+@service_app.command("uninstall")
+def service_uninstall(role: Role) -> None:
+    """Stop and remove a service installed with `blendfarm service install`."""
+    from . import service
+
+    svc = service.Service(role.value, "boot", [], {})
+    for line in service.uninstall(svc) or ["nothing to remove"]:
+        typer.echo(line)
+
+
+@service_app.command("status")
+def service_status(role: Role) -> None:
+    """Whether the service is installed and running."""
+    from . import service
+
+    typer.echo(service.status(service.Service(role.value, "boot", [], {})))
 
 
 def main() -> None:  # pragma: no cover

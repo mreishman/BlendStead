@@ -44,6 +44,9 @@ def cached_build(filename: str, request: Request) -> FileResponse:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     if not path.is_file() or not (path.parent / f"{filename}.sha256").is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not cached")
+    from ..storage import touch
+
+    touch(path)  # least recently used builds are trimmed first
     return FileResponse(path, media_type="application/octet-stream", filename=filename)
 
 

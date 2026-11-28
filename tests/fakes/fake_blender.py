@@ -15,6 +15,7 @@ Environment knobs:
   FAKE_BLENDER_FAIL_FRAME=N  exit with code 1 when reaching frame N
   FAKE_BLENDER_FRAMES=a-b     frame range reported by inspection (default 1-7)
   FAKE_BLENDER_RES=WxH        resolution reported by inspection (default 64x36)
+  FAKE_BLENDER_MISSING=a,b    missing files reported by inspection
 """
 
 import json
@@ -85,7 +86,7 @@ def main():
             "engine": "CYCLES", "frame_start": start, "frame_end": end, "frame_step": 1,
             "fps": 24.0, "resolution_x": rx, "resolution_y": ry, "resolution_percentage": 100,
             "samples": 2, "output_format": "PNG", "camera": "Camera",
-            "view_layers": ["ViewLayer"], "missing_files": [], "absolute_paths": [],
+            "view_layers": ["ViewLayer"], "missing_files": [m for m in os.environ.get("FAKE_BLENDER_MISSING", "").split(",") if m], "absolute_paths": [],
             "frame_current": start, "uses_compositor": False,
         }
         Path(after(script_args, "--out")).write_text(json.dumps(result))

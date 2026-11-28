@@ -19,6 +19,7 @@ from blendfarm_core import __version__ as core_version
 from . import __version__
 from .api import blender, jobs, projects, tasks, uploads, workers
 from .api import events as events_api
+from .api import storage as storage_api
 from .api import webhooks as webhooks_api
 from .config import Settings
 from .blender_cache import BlenderCache, HttpFactory, _default_http
@@ -54,7 +55,18 @@ def create_app(
                     log.exception("lease sweep failed")
 
         app.state.bus.bind(asyncio.get_running_loop())
+        async def cleaner() -> None:
+            await asyncio.sleep(min(60.0, settings.cleanup_interval_s))
+            while True:
+                try:
+                    await run_in_threadpool(app.state.cleaner.run, clock())
+                except Exception:
+                    log.exception("storage cleanup failed")
+                await asyncio.sleep(settings.cleanup_interval_s)
+
         background = [asyncio.create_task(sweeper())]
+        if settings.cleanup_interval_s > 0:
+            background.append(asyncio.create_task(cleaner()))
         if settings.notifications:
             background.append(asyncio.create_task(app.state.notifier.run()))
         try:
@@ -83,6 +95,9 @@ def create_app(
         settings.blender_cache_dir, enabled=settings.blender_cache, http_factory=cache_http
     )
     attach(app.state.engine, app.state.bus)
+    from .storage import Cleaner
+
+    app.state.cleaner = Cleaner(app.state.engine, settings, app.state.blender_cache)
     app.state.manifest = BlenderManifest(
         app.state.engine, sources=blender_sources, fetch=fetch, clock=clock
     )
@@ -97,7 +112,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__, "core_version": core_version}
 
-    for module in (workers, uploads, projects, jobs, tasks, blender, events_api, webhooks_api, web):
+    for module in (workers, uploads, projects, jobs, tasks, blender, events_api, webhooks_api, storage_api, web):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=Path(web.__file__).parent / "static"), name="static")
     return app

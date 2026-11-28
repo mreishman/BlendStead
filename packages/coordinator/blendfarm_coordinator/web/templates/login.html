@@ -19,6 +19,7 @@
       {% if error %}<p class="field-error" id="token-error">{{ error }}</p>{% endif %}
       <button type="submit" class="primary">Open dashboard</button>
     </form>
+    {% if plain_http %}<p class="login-note">This connection is not encrypted, which is fine on a home network you trust. Start the coordinator with <code>--https</code> to encrypt it.</p>{% endif %}
   </main>
 </body>
 </html>

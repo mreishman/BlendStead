@@ -81,6 +81,7 @@ class Job(SQLModel, table=True):
     tile_rows: int = 0
     tile_cols: int = 0
     max_attempts: int = 3
+    keep: bool = False  # exempt from automatic cleanup
     error: str | None = None
     created_at: float
     started_at: float | None = None
@@ -166,3 +167,12 @@ class Webhook(SQLModel, table=True):
     last_status: str | None = None
     last_sent_at: float | None = None
     created_at: float
+
+
+class FarmSetting(SQLModel, table=True):
+    """Settings changed at run time (dashboard, API); JSON values."""
+
+    __tablename__ = "farm_settings"
+
+    key: str = Field(primary_key=True)
+    value_json: str

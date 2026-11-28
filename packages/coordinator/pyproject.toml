@@ -12,6 +12,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "pillow>=10.4",
     "zeroconf>=0.132",
+    "cryptography>=43",
 ]
 
 [project.scripts]
