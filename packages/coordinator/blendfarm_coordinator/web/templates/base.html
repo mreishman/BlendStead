@@ -15,10 +15,12 @@
       <a href="/" {% if page == "jobs" %}aria-current="page"{% endif %}>Jobs</a>
       <a href="/upload" {% if page == "upload" %}aria-current="page"{% endif %}>New render</a>
       <a href="/workers" {% if page == "workers" %}aria-current="page"{% endif %}>Workers</a>
+      <a href="/notifications" {% if page == "notifications" %}aria-current="page"{% endif %}>Notifications</a>
     </nav>
     <div class="topbar-status" data-fragment="/ui/nav" data-events="worker">
       {% include "_nav_status.html" %}
     </div>
+    <button type="button" class="link notify-toggle" id="notify-toggle" hidden>Notify me</button>
     <form method="post" action="/logout" class="logout">
       <button type="submit" class="link">Log out</button>
     </form>

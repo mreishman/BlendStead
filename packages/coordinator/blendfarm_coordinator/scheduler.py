@@ -115,12 +115,12 @@ def claim_next(
         return None
     caps = WorkerCapabilities.model_validate_json(worker.capabilities_json)
     blocked = blocked_jobs(session, worker.id)
-    # A merge task waits until every other task of its job is done.
+    # Merge and encode tasks wait until every render task of their job is done.
     unfinished = {
         job_id
         for job_id in session.exec(
             select(Task.job_id).where(
-                Task.kind != TaskKind.MERGE.value, Task.status != TaskStatus.DONE.value
+                Task.kind == TaskKind.RENDER.value, Task.status != TaskStatus.DONE.value
             )
         )
     }
@@ -132,7 +132,7 @@ def claim_next(
             )
         ).all()
         if (job is None or (job.status in ACTIVE_JOB and job.id not in blocked))
-        and not (task.kind == TaskKind.MERGE.value and task.job_id in unfinished)
+        and not (task.kind in (TaskKind.MERGE.value, TaskKind.ENCODE.value) and task.job_id in unfinished)
     ]
     projects = {p.id: p.sha256 for p in session.exec(select(Project))}
 
@@ -306,6 +306,7 @@ def rechunk(session: Session, job: Job, now: float, target_task_s: float) -> boo
     frames = sorted(f for t in untouched for f in json.loads(t.frames_json))
     template = untouched[0]
     next_index = max(t.index for t in session.exec(select(Task).where(Task.job_id == job.id))) + 1
+    encode = session.exec(select(Task).where(Task.job_id == job.id, Task.kind == TaskKind.ENCODE.value)).first()
     for t in untouched:
         session.delete(t)
     for i, part in enumerate(chunk_frames(frames, size)):
@@ -315,6 +316,9 @@ def rechunk(session: Session, job: Job, now: float, target_task_s: float) -> boo
             settings=RenderSettings.model_validate_json(template.settings_json),
             max_attempts=template.max_attempts, engine=template.engine, now=now,
         ))
+    if encode is not None:  # keep the encode task last
+        encode.index = next_index + len(frames)
+        session.add(encode)
     log.info("job %s: %.1f s/frame, chunks %d -> %d frames", job.id[:8], per_frame, job.chunk_size, size)
     job.chunk_size = size
     session.add(job)

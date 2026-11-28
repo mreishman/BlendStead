@@ -209,6 +209,8 @@ class JobCreate(BaseModel):
     tiles: str | None = Field(default=None, pattern=TILES_PATTERN)
     frame: int | None = None  # the still frame to tile; default: the scene's current frame
     tile_margin_px: int = Field(default=32, ge=0, le=512)
+    # Also make an MP4 from the frames once they are all rendered (PNG/JPEG/TIFF frames).
+    make_video: bool = False
     output_format: OutputFormat = "PNG"
     engine: Engine | None = None  # default: the scene's engine
     samples: int | None = Field(default=None, ge=1)
@@ -247,6 +249,7 @@ class TaskKind(StrEnum):
     INSPECT = "inspect"
     RENDER = "render"
     MERGE = "merge"  # stitch tiles into the final frame
+    ENCODE = "encode"  # turn the finished frames into a video
 
 
 class RenderSettings(BaseModel):
@@ -268,6 +271,8 @@ class JobInfo(BaseModel):
     engine: Engine | None  # the engine that will render: job override or the scene's
     mode: Literal["animation", "tiled"] = "animation"
     adaptive_chunks: bool = False
+    make_video: bool = False
+    video_output_id: str | None = None
     tile_rows: int = 0
     tile_cols: int = 0
     tiles_done: int = 0
@@ -327,10 +332,18 @@ class TileSpec(BaseModel):
     filename: str | None = None
 
 
+class OutputRef(BaseModel):
+    output_id: str
+    filename: str
+    frame: int | None = None
+
+
 class TaskPayload(BaseModel):
     tile: TileSpec | None = None  # render task of a tiled job
     tiles: list[TileSpec] = Field(default_factory=list)  # merge task
     frame: int | None = None
+    frames: list[OutputRef] = Field(default_factory=list)  # encode task: frames in order
+    fps: float | None = None  # encode task
 
 
 class TaskAssignment(BaseModel):
@@ -364,7 +377,7 @@ class OutputInfo(BaseModel):
     frame: int | None
     filename: str
     size: int
-    kind: Literal["frame", "tile"] = "frame"
+    kind: Literal["frame", "tile", "video"] = "frame"
     has_thumb: bool = False
     created_at: datetime
 
@@ -398,8 +411,48 @@ def engine_family(blender_engine: str | None) -> str | None:
 class FarmEvent(BaseModel):
     """Pushed over /api/events when something changes; clients re-read what they show."""
 
-    type: str  # job, task, worker, project
+    type: str  # job, task, worker, project, notice
     id: str
     job_id: str | None = None
+    # Only for type "notice": something a person would want to hear about.
+    event: str | None = None  # job.done, job.failed, worker.offline, ...
+    title: str | None = None
+    message: str | None = None
+
+
+NOTICE_EVENTS = (
+    "job.started", "job.done", "job.failed", "job.cancelled",
+    "task.failed", "worker.online", "worker.offline",
+)
+WebhookKind = Literal["json", "ntfy", "discord", "slack"]
+
+
+class WebhookCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    url: str = Field(pattern=r"^https?://")
+    kind: WebhookKind = "json"
+    events: list[str] = Field(default_factory=list)  # empty: every event
+    secret: str | None = Field(default=None, max_length=200)  # json kind: HMAC-SHA256 signature
+    enabled: bool = True
+
+
+class WebhookUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    url: str | None = Field(default=None, pattern=r"^https?://")
+    events: list[str] | None = None
+    secret: str | None = None
+    enabled: bool | None = None
+
+
+class WebhookInfo(BaseModel):
+    id: str
+    name: str
+    url: str
+    kind: WebhookKind
+    events: list[str]
+    has_secret: bool
+    enabled: bool
+    last_status: str | None = None  # "200", "error: ...", or None if never sent
+    last_sent_at: datetime | None = None
 
 HeartbeatRequest.model_rebuild()

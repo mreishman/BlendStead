@@ -91,6 +91,12 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
             f"tiles need Cycles; this job renders with {engine or insp.engine}. "
             "EEVEE effects such as bloom and reflections would show seams between tiles.",
         )
+    if body.make_video:
+        if tiles or len(frames) < 2:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "a video needs an animation of 2 or more frames")
+        if body.output_format not in ("PNG", "JPEG", "TIFF"):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                "a video needs PNG, JPEG or TIFF frames (EXR is linear light, not display-ready)")
     adaptive = body.chunk_size is None and not tiles
     chunk_size = 1 if tiles else (body.chunk_size or 5)
     t = now(request)
@@ -109,6 +115,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         engine=engine,
         mode="tiled" if tiles else "animation",
         adaptive_chunks=adaptive,
+        make_video=body.make_video,
         tile_rows=len({tl.row for tl in tiles}),
         tile_cols=len({tl.col for tl in tiles}),
         max_attempts=body.max_attempts,
@@ -129,7 +136,11 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         session.commit()
         session.refresh(job)
         return job_info(session, job)
-    for i, frames_chunk in enumerate(chunk(frames, chunk_size)):
+    chunks = chunk(frames, chunk_size)
+    if body.make_video:
+        session.add(new_task(kind=TaskKind.ENCODE, index=len(chunks), frames=frames,
+                             payload_json=TaskPayload(fps=insp.fps).model_dump_json(), **common))
+    for i, frames_chunk in enumerate(chunks):
         session.add(
             new_task(
                 kind=TaskKind.RENDER,
@@ -200,7 +211,7 @@ def list_job_tasks(job_id: str, session: Session = Depends(get_session)) -> list
 
 def _outputs(session: Session, job_id: str, kind: str | None = None) -> list[Output]:
     query = select(Output).where(Output.job_id == job_id)
-    if kind:
+    if kind:  # frame | tile | video
         query = query.where(Output.kind == kind)
     return list(session.exec(query.order_by(Output.frame, Output.filename)))
 

@@ -33,6 +33,15 @@ class Settings:
     target_task_s: float = 300.0
     # Keep verified Blender builds on the coordinator so workers download them over the LAN.
     blender_cache: bool = True
+    # Base URL used in notification links; default http://<hostname>:<port>.
+    public_url: str | None = None
+    notifications: bool = True
+
+    @property
+    def dashboard_url(self) -> str:
+        import socket
+
+        return (self.public_url or f"http://{socket.gethostname()}:{self.port}").rstrip("/")
 
     @property
     def db_path(self) -> Path:
@@ -70,6 +79,7 @@ class Settings:
             token=load_or_create_token(data_dir),
             host=host or os.environ.get("BLENDFARM_HOST", "0.0.0.0"),
             port=int(port or os.environ.get("BLENDFARM_PORT", DEFAULT_PORT)),
+            public_url=os.environ.get("BLENDFARM_PUBLIC_URL") or None,
         )
 
 

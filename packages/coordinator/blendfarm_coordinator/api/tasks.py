@@ -69,14 +69,16 @@ async def upload_output(
     session: Session = Depends(get_session),
 ) -> OutputInfo:
     task = _owned_running(session, task_id, worker_id)
-    if task.kind not in (TaskKind.RENDER.value, TaskKind.MERGE.value) or not task.job_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "only render and merge tasks have outputs")
+    if task.kind == TaskKind.INSPECT.value or not task.job_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "inspect tasks have no outputs")
     if not OUTPUT_NAME_RE.match(filename):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid output file name")
     payload = TaskPayload.model_validate_json(task.payload_json) if task.payload_json else None
     is_tile = bool(payload and payload.tile)
+    is_video = task.kind == TaskKind.ENCODE.value
     m = FRAME_RE.search(filename)
-    frame = None if is_tile else (int(m.group(1)) if m else None)
+    frame = None if (is_tile or is_video) else (int(m.group(1)) if m else None)
+    out_kind = "tile" if is_tile else "video" if is_video else "frame"
 
     rel = f"{task.job_id}/frames/{filename}"
     dest = settings(request).results_dir / rel
@@ -101,7 +103,7 @@ async def upload_output(
     if out is None:
         out = Output(
             id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
-            filename=filename, path=rel, size=size, kind="tile" if is_tile else "frame",
+            filename=filename, path=rel, size=size, kind=out_kind,
             created_at=now(request),
         )
     else:
@@ -133,6 +135,12 @@ def complete(
             project.error = None
             session.add(project)
             complete_task(session, task, t, log_tail)
+    elif task.kind == TaskKind.ENCODE.value:
+        video = session.exec(select(Output).where(Output.task_id == task.id, Output.kind == "video")).first()
+        if video is None:
+            fail_task(session, task, "finished without uploading the video", t, log_tail)
+        else:
+            complete_task(session, task, t, log_tail, settings(request).target_task_s)
     elif task.payload_json and TaskPayload.model_validate_json(task.payload_json).tile:
         has_tile = session.exec(
             select(Output).where(Output.task_id == task.id, Output.kind == "tile")

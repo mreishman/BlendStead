@@ -231,8 +231,8 @@ class WorkerAgent:
             if task.engine and task.engine not in probe.engines:
                 reason = probe.errors.get(task.engine, "failed the capability probe")
                 raise EngineUnavailable(f"{task.engine} does not work on this worker: {reason}")
-            if task.kind is TaskKind.MERGE:
-                log_tail = self._merge(a, blender_cmd, workdir)
+            if task.kind in (TaskKind.MERGE, TaskKind.ENCODE):
+                log_tail = (self._merge if task.kind is TaskKind.MERGE else self._encode)(a, blender_cmd, workdir)
                 self._report(task.id, TaskComplete(worker_id=self.worker_id, log_tail=log_tail))
                 log.info("task %s done", task.id[:8])
                 return
@@ -350,6 +350,29 @@ class WorkerAgent:
             log.warning("%s: %s; retrying in %.0f s", what, error, delay)
             self._sleep(delay)
             delay = min(delay * 2, MAX_BACKOFF_S)
+
+    def _encode(self, a: TaskAssignment, blender_cmd: list[str], workdir: Path) -> str:
+        """Download the job's frames and turn them into an MP4 with Blender's sequencer."""
+        assert self.worker_id is not None and a.payload is not None and a.task.job_id
+        refs = a.payload.frames
+        if len(refs) < 2:
+            raise RuntimeError("encode task needs at least 2 frames")
+        frame_dir = workdir / "frames"
+        frame_dir.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for i, ref in enumerate(refs):
+            paths.append(str(self._retry(
+                f"downloading {ref.filename}",
+                lambda ref=ref: self.client.download_output(a.task.job_id, ref.output_id, frame_dir / ref.filename),
+            )))
+            self.progress = round(0.5 * (i + 1) / len(refs), 4)
+        out_path = workdir / "out" / "video.mp4"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tail = self.executor.encode(blender_cmd, workdir, paths, a.payload.fps or 24.0, out_path,
+                                    cancel=self.cancel_event)
+        self._retry("uploading the video",
+                    lambda: self.client.upload_output(a.task.id, self.worker_id, out_path))  # type: ignore[arg-type]
+        return tail
 
     def _report(self, task_id: str, body: TaskComplete) -> None:
         info = self._retry("reporting the task done", lambda: self.client.complete_task(task_id, body))

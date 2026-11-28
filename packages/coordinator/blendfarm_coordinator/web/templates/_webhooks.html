@@ -1,0 +1,25 @@
+{% if not hooks %}
+<p class="muted">No webhooks yet.</p>
+{% else %}
+<table class="webhooks">
+  <thead><tr><th scope="col">Name</th><th scope="col">Service</th><th scope="col">Events</th><th scope="col">Last sent</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for h in hooks %}
+    <tr>
+      <th scope="row">{{ h.name }}<span class="muted">{{ h.url }}</span></th>
+      <td>{{ {"ntfy": "ntfy", "discord": "Discord", "slack": "Slack", "json": "JSON"}[h.kind] }}{% if not h.enabled %} (off){% endif %}</td>
+      <td>{{ h.events | join(", ") if h.events else "Everything" }}</td>
+      <td>{% if h.last_sent_at %}{{ h.last_sent_at | ago }}:
+          {% if h.last_status and h.last_status.startswith("2") %}<span class="ok">delivered</span>{% else %}<span class="bad">{{ h.last_status }}</span>{% endif %}
+          {% else %}<span class="muted">never</span>{% endif %}</td>
+      <td class="actions-cell"><div class="row-actions">
+        <button type="button" data-post="/api/webhooks/{{ h.id }}/test">Send a test</button>
+        <button type="button" class="quiet" data-patch="/api/webhooks/{{ h.id }}" data-body='{"enabled": {{ "false" if h.enabled else "true" }}}'>{{ "Turn off" if h.enabled else "Turn on" }}</button>
+        <button type="button" class="danger quiet" data-delete="/api/webhooks/{{ h.id }}" data-redirect="/notifications"
+                data-confirm="Remove the webhook {{ h.name }}?">Remove</button>
+      </div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

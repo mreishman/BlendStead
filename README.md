@@ -2,7 +2,7 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Phase 4 (tiles and speed).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there.
+**Status: Phase 5 (AI agents, CLI, notifications).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendfarm` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack).
 
 ## Layout
 
@@ -95,6 +95,55 @@ Workers keep Blender builds in `%LOCALAPPDATA%\BlendFarm\blender\<version>` (`~/
 - **Sources:** download.blender.org first, then official mirrors. blender.org's Cloudflare bot check can block automated downloads, and the mirrors keep the farm working when it does.
 - **Checks:** every build is checked against its published SHA-256. A checksum that comes from a mirror must match on a second mirror.
 - **Your own source list:** set `BLENDFARM_BLENDER_SOURCES` to a comma-separated list of release-folder URLs.
+
+## Command line
+
+`blendfarm` uses the same connection settings as the worker: `--url`/`BLENDFARM_URL` (found by mDNS if left out) and `--token`/`BLENDFARM_TOKEN`.
+
+```powershell
+uv run blendfarm submit shot.blend --frames 1-120 --video --download shot_frames.zip
+```
+
+```powershell
+uv run blendfarm submit still.blend --tiles 4x4 --wait
+```
+
+Other commands: `jobs`, `status <job>`, `wait <job>`, `download <job> [--video]`, `logs <task>`, `pause`/`resume`/`cancel`/`retry <job>`, `workers`, `prefetch <version>`, and `webhooks add|list|test|remove`. Job ids can be shortened to their first characters, as `blendfarm jobs` prints them.
+
+## AI agents (MCP)
+
+`blendfarm-mcp` is an MCP server that lets an agent render on the farm:
+- **Rendering:** `render_file`, `upload_project`, `submit_job`.
+- **Following a job:** `wait_for_job`, `get_job` (failed chunks come with the end of their Blender log), and `get_preview`, which returns the rendered image so the agent can look at it.
+- **Results and control:** `download_results`, `control_job`, workers and Blender versions.
+
+There is deliberately no tool for deleting jobs.
+
+Add it to Claude Code (run in the repository folder; `BLENDFARM_URL` can be left out to use mDNS):
+
+```powershell
+claude mcp add blendfarm --env BLENDFARM_TOKEN=<token> --env BLENDFARM_URL=http://<coordinator>:8420 -- uv --directory "$PWD" run blendfarm-mcp
+```
+
+Claude Desktop and other MCP clients use the same command and environment in their JSON config. `blendfarm-mcp --http` serves streamable HTTP on port 8421 instead of stdio. File paths in tool calls are paths on the machine running the MCP server.
+
+## Notifications
+
+- **In the browser:** "Notify me" in the dashboard's top bar shows a desktop notification when a job finishes or fails, or a worker stops responding, while a dashboard tab is open.
+- **When the dashboard is closed:** add a webhook on the Notifications page or with `blendfarm webhooks add`.
+  - **ntfy:** a topic URL, for phone and desktop push.
+  - **Discord and Slack:** incoming webhook URLs.
+  - **Other services:** any URL that accepts JSON. With a secret, each request is signed with an `X-BlendFarm-Signature: sha256=<HMAC of the body>` header.
+- **Events you can subscribe to:**
+  - `job.started`, `job.done`, `job.failed` and `job.cancelled`
+  - `task.failed` (a chunk failed for good)
+  - `worker.offline` and `worker.online`
+
+Set `BLENDFARM_PUBLIC_URL` on the coordinator if the links in notifications should use a different address than `http://<hostname>:8420`.
+
+## Video
+
+Tick "Also make an MP4" on the render form, or pass `--video` to the CLI or `make_video` to the API or MCP. After the last frame, a worker turns the frames into an H.264 MP4 with Blender's own sequencer, at the scene's frame rate. The frames must be PNG, JPEG or TIFF: EXR frames are linear light and would need colour management first.
 
 ## Test
 

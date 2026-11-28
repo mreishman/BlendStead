@@ -77,6 +77,7 @@ class Job(SQLModel, table=True):
     engine: str | None = None  # CYCLES / EEVEE / WORKBENCH that will render
     mode: str = "animation"  # animation | tiled
     adaptive_chunks: bool = False
+    make_video: bool = False
     tile_rows: int = 0
     tile_cols: int = 0
     max_attempts: int = 3
@@ -122,7 +123,7 @@ class Output(SQLModel, table=True):
     filename: str
     path: str  # relative to results_dir
     size: int
-    kind: str = "frame"  # frame | tile
+    kind: str = "frame"  # frame | tile | video
     thumb_path: str | None = None  # small JPEG, relative to results_dir
     created_at: float
 
@@ -150,3 +151,18 @@ class JobWorkerFailure(SQLModel, table=True):
     job_id: str = Field(primary_key=True, foreign_key="jobs.id", ondelete="CASCADE")
     worker_id: str = Field(primary_key=True)
     failures: int = 0
+
+
+class Webhook(SQLModel, table=True):
+    __tablename__ = "webhooks"
+
+    id: str = Field(primary_key=True)
+    name: str
+    url: str
+    kind: str = "json"  # json | ntfy | discord | slack
+    events_json: str = "[]"  # empty list: every event
+    secret: str | None = None
+    enabled: bool = True
+    last_status: str | None = None
+    last_sent_at: float | None = None
+    created_at: float

@@ -105,6 +105,10 @@ def job_info(session: Session, j: Job) -> JobInfo:
         engine=j.engine,  # type: ignore[arg-type]
         mode=j.mode,  # type: ignore[arg-type]
         adaptive_chunks=j.adaptive_chunks,
+        make_video=j.make_video,
+        video_output_id=session.exec(
+            select(Output.id).where(Output.job_id == j.id, Output.kind == "video")
+        ).first(),
         tile_rows=j.tile_rows,
         tile_cols=j.tile_cols,
         tiles_done=tiles_done,

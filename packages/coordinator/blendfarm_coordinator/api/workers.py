@@ -19,6 +19,7 @@ from blendfarm_core.schemas import (
     RegisterRequest,
     RegisterResponse,
     RenderSettings,
+    OutputRef,
     TaskAssignment,
     TaskKind,
     TaskPayload,
@@ -268,6 +269,12 @@ def _payload(session: Session, task: Task) -> TaskPayload | None:
     if not task.payload_json:
         return None
     payload = TaskPayload.model_validate_json(task.payload_json)
+    if task.kind == TaskKind.ENCODE.value:
+        frames = session.exec(
+            select(Output).where(Output.job_id == task.job_id, Output.kind == "frame").order_by(Output.frame)
+        ).all()
+        payload.frames = [OutputRef(output_id=o.id, filename=o.filename, frame=o.frame) for o in frames]
+        return payload
     if task.kind != TaskKind.MERGE.value:
         return payload
     tiles = []

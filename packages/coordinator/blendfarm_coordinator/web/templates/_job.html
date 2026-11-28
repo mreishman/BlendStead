@@ -17,6 +17,7 @@
   </div>
   <div class="actions">
     {% if can.download %}<a class="button primary" href="/api/jobs/{{ job.id }}/download.zip" download>Download frames</a>{% endif %}
+    {% if job.video_output_id %}<a class="button" href="/api/jobs/{{ job.id }}/outputs/{{ job.video_output_id }}" download>Download video</a>{% endif %}
     {% if can.pause %}<button type="button" data-post="/api/jobs/{{ job.id }}/pause">Pause</button>{% endif %}
     {% if can.resume %}<button type="button" class="primary" data-post="/api/jobs/{{ job.id }}/resume">Resume</button>{% endif %}
     {% if can.retry %}<button type="button" data-post="/api/jobs/{{ job.id }}/retry-failed">Retry failed frames</button>{% endif %}
@@ -37,6 +38,7 @@
   <div><dt>Engine</dt><dd>{{ job.engine or "Scene setting" }}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
   <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
   <div><dt>Output</dt><dd>{{ job.settings.output_format }}{% if job.settings.resolution_pct %} at {{ job.settings.resolution_pct }}%{% endif %}</dd></div>
+  {% if job.make_video %}<div><dt>Video</dt><dd>{% if job.video_output_id %}MP4 ready{% else %}MP4 once all frames are done{% endif %}</dd></div>{% endif %}
   {% if job.mode != "tiled" %}<div><dt>Chunks</dt><dd>{{ job.chunk_size }} frames each{% if job.adaptive_chunks %}, sized from render time{% endif %}</dd></div>{% endif %}
 </dl>
 
@@ -96,7 +98,7 @@
   <tbody>
   {% for t in tasks %}
     <tr class="state-{{ t.status.value }}">
-      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}</td>
+      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif t.kind.value == "encode" %}Make video{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}</td>
       <td>
         <span class="dot f-{{ t.status.value }}" aria-hidden="true"></span>
         {%- if t.status.value == "running" %} Rendering{% if t.progress %} {{ (t.progress * 100) | round | int }}%{% endif %}

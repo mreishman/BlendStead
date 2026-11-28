@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.4 (2026-11-27). Phases 1–4 built.
+> Status: design blueprint, v0.5 (2026-11-27). Phases 1–5 built.
 
 ## 0. Decisions at a glance
 
@@ -36,7 +36,7 @@
 - Multiple users, permissions, or exposure to the internet.
 - Cloud or remote workers outside the LAN.
 - Automatic repacking of missing external assets. The farm detects and reports missing files; packing happens at submit time (section 9).
-- Video encoding beyond an optional "frames → MP4" post-process via ffmpeg (phase 5).
+- Video encoding beyond an optional "frames → MP4" step (phase 5). It is done by an `encode` task on a worker with Blender's sequencer, so no ffmpeg install is needed anywhere.
 
 ---
 
@@ -101,7 +101,7 @@
 - Browser notifications (the Web Notifications API) when a job finishes or fails while the tab is open.
 
 ### 3.4 MCP server (`blendfarm-mcp`)
-- Built with the official Python MCP SDK (`FastMCP`).
+- Built with the official Python MCP SDK, version 2.x (`mcp.server.mcpserver.MCPServer`; `FastMCP` was the 1.x name).
 - **A thin client of the REST API.** It can run on the user's own PC (stdio, started by Claude Desktop or Claude Code) or next to the coordinator (streamable HTTP).
 - Settings: `BLENDFARM_URL`, `BLENDFARM_TOKEN`.
 - Tools, resources and prompts are in section 10.
@@ -403,13 +403,14 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 {
   "mcpServers": {
     "blendfarm": {
-      "command": "uvx",
-      "args": ["blendfarm-mcp"],
+      "command": "uv",
+      "args": ["--directory", "/path/to/blendfarm", "run", "blendfarm-mcp"],
       "env": { "BLENDFARM_URL": "http://farm.local:8420", "BLENDFARM_TOKEN": "..." }
     }
   }
 }
 ```
+`blendfarm-mcp --http --port 8421` serves streamable HTTP instead of stdio. As built, `wait_for_job` takes `timeout_s` up to 600 and reports progress notifications. `get_preview` returns text plus an MCP image block, and has structured output turned off because structured content cannot carry an image.
 
 ### 10.5 Example agent workflows
 - "Render frames 1–120 of `~/proj/shot04.blend` at 50% resolution as a preview, then the full thing if it looks right." → `render_file` → `wait_for_job` → `get_preview` (the agent looks at the image) → `submit_job` at full settings.
@@ -546,4 +547,4 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 1. Should finished frames also be copied to a folder of your choice on the coordinator (for example a NAS path), in addition to download?
 2. Default output format for animations: EXR (best for compositing) or PNG (smaller, easy to preview)?
 3. Should the dashboard support several scenes or view layers per job, or one scene per job in v1?
-4. Is an MP4 preview of animations wanted in v1 (needs ffmpeg on the coordinator)?
+4. ~~Is an MP4 preview of animations wanted in v1?~~ Built in Phase 5 as an option (`make_video`), encoded by a worker's Blender.

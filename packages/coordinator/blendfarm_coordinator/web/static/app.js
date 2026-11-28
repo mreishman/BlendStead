@@ -51,6 +51,11 @@ function connect() {
     for (const el of fragments()) if (matches(el, ev)) schedule(el);
   };
   for (const type of ["job", "task", "worker", "project"]) source.addEventListener(type, onEvent);
+  source.addEventListener("notice", (msg) => {
+    const ev = JSON.parse(msg.data);
+    showNotice(ev);
+    for (const el of fragments()) if (matches(el, ev)) schedule(el);
+  });
   source.onopen = () => {
     if (live) live.hidden = true;
     clearInterval(poll); poll = null;
@@ -207,6 +212,7 @@ document.addEventListener("submit", async (e) => {
     if (data.get(key) !== null && data.get(key) !== "") job[key] = Number(data.get(key));
   }
   if (tiled) job.tiles = data.get("tiles");
+  if (!tiled && data.get("make_video") === "on") job.make_video = true;
   const errorBox = document.getElementById("submit-error");
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
@@ -220,6 +226,57 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
+// ------------------------------------------------------------------ desktop notifications
+const NOTIFY_KEY = "blendfarm.notify";
+const NOTIFY_EVENTS = ["job.done", "job.failed", "task.failed", "worker.offline"];
+
+function notifyWanted() { return localStorage.getItem(NOTIFY_KEY) === "on" && "Notification" in window && Notification.permission === "granted"; }
+
+function showNotice(ev) {
+  if (!notifyWanted() || !NOTIFY_EVENTS.includes(ev.event)) return;
+  const n = new Notification(ev.title || "BlendFarm", { body: ev.message || "", tag: `${ev.event}:${ev.id}` });
+  n.onclick = () => { window.focus(); if (ev.job_id) location.href = `/jobs/${ev.job_id}`; else location.href = "/workers"; };
+}
+
+function setupNotifyToggle() {
+  const btn = document.getElementById("notify-toggle");
+  if (!btn || !("Notification" in window)) return;
+  const label = () => { btn.textContent = notifyWanted() ? "Notifications on" : "Notify me"; btn.setAttribute("aria-pressed", String(notifyWanted())); };
+  btn.hidden = false;
+  label();
+  btn.addEventListener("click", async () => {
+    if (notifyWanted()) { localStorage.setItem(NOTIFY_KEY, "off"); label(); return; }
+    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (permission === "granted") localStorage.setItem(NOTIFY_KEY, "on");
+    else alert("The browser blocked notifications for this site. Allow them in the site settings to use this.");
+    label();
+  });
+}
+
+// ------------------------------------------------------------------ webhook form
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("#webhook-form");
+  if (!form) return;
+  e.preventDefault();
+  const data = new FormData(form);
+  const body = { name: data.get("name"), url: data.get("url"), kind: data.get("kind"), events: data.getAll("events") };
+  if (data.get("secret")) body.secret = data.get("secret");
+  const errorBox = document.getElementById("webhook-error");
+  try {
+    await call("POST", "/api/webhooks", body);
+    form.reset();
+    errorBox.hidden = true;
+    refreshAll();
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "w-kind") return;
+  e.target.form.querySelectorAll(".json-only").forEach((el) => { el.hidden = e.target.value !== "json"; });
+});
+
 // Show the fields for the chosen render mode.
 document.addEventListener("change", (e) => {
   if (e.target.name !== "mode") return;
@@ -229,4 +286,4 @@ document.addEventListener("change", (e) => {
   form.querySelectorAll(".mode-animation").forEach((el) => { el.hidden = tiled; });
 });
 
-document.addEventListener("DOMContentLoaded", () => { connect(); setupUpload(); });
+document.addEventListener("DOMContentLoaded", () => { connect(); setupUpload(); setupNotifyToggle(); });

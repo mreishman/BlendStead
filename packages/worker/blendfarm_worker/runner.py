@@ -223,3 +223,26 @@ class BlenderExecutor:
         if code != 0 or not out_path.is_file():
             raise BlenderFailed(f"merging tiles exited with code {code}", tail)
         return tail
+
+    def encode(
+        self,
+        blender_cmd: list[str],
+        workdir: Path,
+        frames: list[str],
+        fps: float,
+        out_path: Path,
+        *,
+        cancel: threading.Event,
+    ) -> str:
+        """Encode an image sequence to H.264 MP4 with Blender's sequencer; returns the log tail."""
+        spec_file = workdir / "video.json"
+        spec_file.write_text(json.dumps({"frames": frames, "fps": fps}), encoding="utf-8")
+        cmd = [
+            *blender_cmd, "-b", "--factory-startup", "--python-exit-code", "1",
+            "--python", str(self.scripts_dir / "encode_video.py"),
+            "--", "--spec", str(spec_file), "--out", str(out_path),
+        ]
+        code, tail = run_blender(cmd, cwd=workdir, on_line=lambda _: None, cancel=cancel)
+        if code != 0 or not out_path.is_file():
+            raise BlenderFailed(f"encoding the video exited with code {code}", tail)
+        return tail

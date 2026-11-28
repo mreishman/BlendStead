@@ -21,6 +21,8 @@ from ..api.workers import to_info as worker_info
 from ..auth import COOKIE, token_ok
 from ..db import get_session
 from ..models import Job, Output, Project, Task, Worker
+from ..api.webhooks import info as webhook_info
+from ..models import Webhook
 from ..views import job_info, output_info, project_info, task_info
 
 router = APIRouter(include_in_schema=False)
@@ -310,6 +312,21 @@ def project_fragment(project_id: str, request: Request, session: Session = Depen
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     return _render(request, "_project.html", project=project_info(project))
+
+
+@router.get("/notifications", response_class=HTMLResponse)
+def notifications_page(request: Request, session: Session = Depends(get_session)) -> Response:
+    if not _logged_in(request):
+        return _login_redirect(request)
+    hooks = [webhook_info(h) for h in session.exec(select(Webhook).order_by(Webhook.created_at))]
+    return _render(request, "notifications.html", page="notifications", hooks=hooks, **_nav_counts(session, request))
+
+
+@router.get("/ui/webhooks", response_class=HTMLResponse)
+def webhooks_fragment(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+    _fragment_guard(request)
+    hooks = [webhook_info(h) for h in session.exec(select(Webhook).order_by(Webhook.created_at))]
+    return _render(request, "_webhooks.html", hooks=hooks)
 
 
 @router.get("/ui/nav", response_class=HTMLResponse)

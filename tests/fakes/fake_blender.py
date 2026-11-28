@@ -65,6 +65,12 @@ def main():
     print("Blender 4.5.9 (fake)")
     if script == "merge_tiles.py":
         return merge(after(blender_args, "--python"))
+    if script == "encode_video.py":
+        spec = json.loads(Path(after(script_args, "--spec")).read_text())
+        assert all(Path(f).is_file() for f in spec["frames"]), "frames missing"
+        Path(after(script_args, "--out")).write_bytes(b"ftypmp42 fake video of %d frames" % len(spec["frames"]))
+        print(f"BLENDFARM encoded {len(spec['frames'])} frames")
+        return 0
 
     blend = blender_args[blender_args.index("-b") + 2]
     if not Path(blend).is_file():

@@ -7,6 +7,8 @@ dependencies = [
     "blendfarm-core",
     "blendfarm-coordinator",
     "blendfarm-worker",
+    "blendfarm-mcp",
+    "blendfarm-cli",
 ]
 
 [dependency-groups]
@@ -26,6 +28,8 @@ members = ["packages/*"]
 blendfarm-core = { workspace = true }
 blendfarm-coordinator = { workspace = true }
 blendfarm-worker = { workspace = true }
+blendfarm-mcp = { workspace = true }
+blendfarm-cli = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

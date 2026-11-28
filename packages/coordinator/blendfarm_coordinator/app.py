@@ -19,6 +19,7 @@ from blendfarm_core import __version__ as core_version
 from . import __version__
 from .api import blender, jobs, projects, tasks, uploads, workers
 from .api import events as events_api
+from .api import webhooks as webhooks_api
 from .config import Settings
 from .blender_cache import BlenderCache, HttpFactory, _default_http
 from .db import make_engine
@@ -38,6 +39,7 @@ def create_app(
     fetch: Fetcher = default_fetch,
     blender_sources: list[str] | None = None,
     cache_http: HttpFactory = _default_http,
+    notify_http=None,
 ) -> FastAPI:
     """Build the app. ``db_path=":memory:"``, a fake ``clock`` and ``fetch`` are for tests."""
 
@@ -52,11 +54,14 @@ def create_app(
                     log.exception("lease sweep failed")
 
         app.state.bus.bind(asyncio.get_running_loop())
-        task = asyncio.create_task(sweeper())
+        background = [asyncio.create_task(sweeper())]
+        if settings.notifications:
+            background.append(asyncio.create_task(app.state.notifier.run()))
         try:
             yield
         finally:
-            task.cancel()
+            for task in background:
+                task.cancel()
 
     app = FastAPI(
         title="BlendFarm Coordinator",
@@ -71,6 +76,9 @@ def create_app(
     app.state.clock = clock
     app.state.bus = EventBus()
     app.state.prefetch = set()  # versions someone asked every worker to download
+    from .notify import Notifier
+
+    app.state.notifier = Notifier(app, http_factory=notify_http) if notify_http else Notifier(app)
     app.state.blender_cache = BlenderCache(
         settings.blender_cache_dir, enabled=settings.blender_cache, http_factory=cache_http
     )
@@ -89,7 +97,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__, "core_version": core_version}
 
-    for module in (workers, uploads, projects, jobs, tasks, blender, events_api, web):
+    for module in (workers, uploads, projects, jobs, tasks, blender, events_api, webhooks_api, web):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=Path(web.__file__).parent / "static"), name="static")
     return app
