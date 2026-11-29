@@ -83,6 +83,9 @@ class Job(SQLModel, table=True):
     max_attempts: int = 3
     keep: bool = False  # exempt from automatic cleanup
     error: str | None = None
+    scenes_json: str = "[]"  # JobScene list; empty: the file's active scene
+    copy_dir: str | None = None  # absolute folder finished files are copied to
+    copy_error: str | None = None
     created_at: float
     started_at: float | None = None
     finished_at: float | None = None
@@ -125,6 +128,8 @@ class Output(SQLModel, table=True):
     path: str  # relative to results_dir
     size: int
     kind: str = "frame"  # frame | tile | video
+    scene: str | None = None  # the task's scene, when the job named scenes
+    copied_at: float | None = None  # copied to the job's copy folder
     thumb_path: str | None = None  # small JPEG, relative to results_dir
     created_at: float
 

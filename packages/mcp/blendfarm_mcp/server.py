@@ -47,6 +47,12 @@ dest_dir). For one still image, render_file(path, tiles="4x4") splits it across
 workers (Cycles only). If a job fails, get_job shows failed chunks with the end
 of their Blender logs; get_task_log has the full log.
 
+A file can hold several scenes: inspect_project lists them. Pass scenes=[...] or
+all_scenes=true to render several in one job; each keeps its own frame range and
+its frames go in a folder named after the scene. Frames are PNG unless you choose
+output_format. If the farm has a copy folder (a NAS), finished frames are also
+copied there; copy_frames turns this on or off per job.
+
 Paths are on the machine running this server. Rendering can take minutes to
 hours: wait_for_job returns at its timeout with the current progress; call it
 again to keep waiting.
@@ -89,8 +95,19 @@ def job_summary(job: JobInfo) -> dict[str, Any]:
     else:
         out |= {"frames": f"{job.frame_start}-{job.frame_end}" + (f" step {job.frame_step}" if job.frame_step > 1 else ""),
                 "frames_done": job.frames_done, "frames_total": job.frames_total}
+    if job.scenes:
+        out["scenes"] = [{"scene": s.name, "frames": f"{s.frame_start}-{s.frame_end}", "folder": s.folder,
+                          "frames_done": s.frames_done, "frames_total": s.frames_total} for s in job.scenes]
+    if job.settings.output_format != "PNG" or job.settings.image:
+        out["format"] = job.settings.output_format + (
+            f" {job.settings.image.model_dump(exclude_none=True)}" if job.settings.image else "")
+    if job.copy_dir:
+        out["copied_to"] = job.copy_dir
+        out["files_copied"] = job.files_copied
+        if job.copy_error:
+            out["copy_error"] = job.copy_error
     if job.make_video:
-        out["video_ready"] = job.video_output_id is not None
+        out["video_ready"] = len(job.video_output_ids) >= max(1, len(job.scenes))
     if (eta := eta_seconds(job)) is not None:
         out["eta_seconds"] = eta
     if job.error:
@@ -109,6 +126,9 @@ def project_summary(p: ProjectInfo) -> dict[str, Any]:
             "fps": i.fps, "resolution": f"{i.resolution_x}x{i.resolution_y} at {i.resolution_percentage}%",
             "samples": i.samples, "camera": i.camera, "uses_compositor": i.uses_compositor,
         }
+        if len(i.scene_details) > 1:
+            out["scenes"] = [{"name": d.name, "frames": f"{d.frame_start}-{d.frame_end}", "engine": d.engine,
+                              "camera": d.camera, "active": d.name == i.scene} for d in i.scene_details]
         if i.missing_files or i.absolute_paths:
             out["warnings"] = {"missing_files": i.missing_files[:20], "absolute_paths": i.absolute_paths[:20],
                                "note": "these files will not reach the workers; renders may show missing textures"}
@@ -187,17 +207,29 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         frame: Annotated[int | None, Field(description="The still frame to tile; default: the scene's current frame.")] = None,
         samples: int | None = None,
         resolution_pct: int | None = None,
-        output_format: Literal["PNG", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "JPEG", "TIFF"] | None = None,
+        output_format: Annotated[Literal["PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "SCENE"] | None,
+                                 Field(description="Default PNG. SCENE keeps each scene's own Output Properties.")] = None,
         engine: Literal["CYCLES", "EEVEE", "WORKBENCH"] | None = None,
         blender_version: Annotated[str | None, Field(description='e.g. "4.5" or "5.3.0"; default: the version the file was saved with.')] = None,
-        make_video: Annotated[bool | None, Field(description="Also make an MP4 from the frames (PNG/JPEG/TIFF only).")] = None,
+        make_video: Annotated[bool | None, Field(description="Also make an MP4 per scene from the frames (PNG/JPEG/TIFF/WebP only).")] = None,
         priority: int | None = None,
+        scenes: Annotated[list[str] | None, Field(description="Scenes to render, each with its own frame range unless frames is given; default: the active scene. See inspect_project.")] = None,
+        all_scenes: Annotated[bool | None, Field(description="Render every scene in the file.")] = None,
+        color_depth: Annotated[Literal["8", "16", "32"] | None, Field(description="8/16 for PNG and TIFF, 16 (half)/32 (float) for EXR.")] = None,
+        color_mode: Literal["BW", "RGB", "RGBA"] | None = None,
+        quality: Annotated[int | None, Field(description="JPEG/WebP quality 0-100.")] = None,
+        exr_codec: Literal["ZIP", "PIZ", "DWAA", "DWAB", "ZIPS", "RLE", "PXR24", "B44", "B44A", "NONE"] | None = None,
+        copy_frames: Annotated[bool | None, Field(description="Copy finished frames to the farm's copy folder (e.g. a NAS); default: the farm's setting.")] = None,
+        copy_subfolder: Annotated[str | None, Field(description="Folder inside the copy folder; default: the job name.")] = None,
     ) -> dict[str, Any]:
         """Start rendering an uploaded project."""
+        image = {k: v for k, v in dict(color_depth=color_depth, color_mode=color_mode, quality=quality,
+                                        exr_codec=exr_codec).items() if v is not None}
         req = job_request(project_id, name=name, frames=frames, frame_step=frame_step, chunk_size=chunk_size,
                           tiles=tiles, frame=frame, samples=samples, resolution_pct=resolution_pct,
                           output_format=output_format, engine=engine, blender_version=blender_version,
-                          make_video=make_video, priority=priority)
+                          make_video=make_video, priority=priority, scenes=scenes, all_scenes=all_scenes,
+                          image=image or None, copy_frames=copy_frames, copy_subfolder=copy_subfolder)
         try:
             job = await call(farm().submit_job, req)
         except FarmAPIError as exc:
@@ -212,11 +244,15 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         frame: int | None = None,
         samples: int | None = None,
         resolution_pct: int | None = None,
-        output_format: Literal["PNG", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "JPEG", "TIFF"] | None = None,
+        output_format: Annotated[Literal["PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "SCENE"] | None,
+                                 Field(description="Default PNG. SCENE keeps each scene's own Output Properties.")] = None,
         engine: Literal["CYCLES", "EEVEE", "WORKBENCH"] | None = None,
         make_video: bool | None = None,
         name: str | None = None,
         main_blend: str | None = None,
+        scenes: Annotated[list[str] | None, Field(description="Scenes to render; default: the active scene.")] = None,
+        all_scenes: bool | None = None,
+        copy_frames: bool | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         """Upload, inspect and start rendering in one step. Then use wait_for_job."""
@@ -225,7 +261,8 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
             raise ValueError(f"the file cannot be rendered: {project.get('error') or project['status']}")
         job = await submit_job(project["project_id"], name=name, frames=frames, tiles=tiles, frame=frame,
                                samples=samples, resolution_pct=resolution_pct, output_format=output_format,
-                               engine=engine, make_video=make_video)
+                               engine=engine, make_video=make_video, scenes=scenes, all_scenes=all_scenes,
+                               copy_frames=copy_frames)
         return {"project": project, "job": job}
 
     # ------------------------------------------------------------------ jobs
@@ -305,7 +342,8 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         """Files a job produced: frames, tiles (for tiled stills) and video."""
         job_id = await resolve_job(job_id)
         outs = await call(farm().list_outputs, job_id)
-        return [{"output_id": o.id, "kind": o.kind, "frame": o.frame, "file": o.filename, "bytes": o.size} for o in outs]
+        return [{"output_id": o.id, "kind": o.kind, "frame": o.frame, "file": o.path or o.filename,
+                 "scene": o.scene, "bytes": o.size} for o in outs]
 
     @server.tool()
     async def download_results(
@@ -322,13 +360,17 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
             path = dest / f"{job.name.replace(' ', '_').replace('/', '_')}.zip"
             await call(farm().download_job_zip, job_id, path)
             return {"files": [str(path)]}
+        outputs = await call(farm().list_outputs, job_id)
         if what == "video":
-            if not job.video_output_id:
+            videos = [o for o in outputs if o.kind == "video"]
+            if not videos:
                 raise ValueError("this job has no video (submit with make_video=true)")
-            path = dest / f"{job_id[:8]}.mp4"
-            await call(farm().download_output, job_id, job.video_output_id, path)
-            return {"files": [str(path)]}
-        frames = [o for o in await call(farm().list_outputs, job_id) if o.kind == "frame"]
+            paths = []
+            for v in videos:
+                path = dest / (f"{job_id[:8]}_{v.scene}.mp4" if len(videos) > 1 and v.scene else f"{job_id[:8]}.mp4")
+                paths.append(str(await call(farm().download_output, job_id, v.id, path)))
+            return {"files": paths}
+        frames = [o for o in outputs if o.kind == "frame"]
         if what == "final":
             frames = frames[-1:]
         elif what.startswith("frames:"):
@@ -340,7 +382,9 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
             raise ValueError("no matching frames have been rendered yet")
         paths = []
         for o in frames:
-            paths.append(str(await call(farm().download_output, job_id, o.id, dest / o.filename)))
+            target = dest / (o.path or o.filename)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            paths.append(str(await call(farm().download_output, job_id, o.id, target)))
         return {"files": paths}
 
     # Images and text, not data: no structured output (it cannot carry an image).
@@ -348,6 +392,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
     async def get_preview(
         job_id: str,
         frame: Annotated[int | None, Field(description="Which frame; default: the last rendered one.")] = None,
+        scene: Annotated[str | None, Field(description="For jobs with several scenes: which scene.")] = None,
     ) -> list[Any]:
         """A small JPEG preview of a rendered frame, so you can look at the result.
 
@@ -355,6 +400,8 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         """
         job_id = await resolve_job(job_id)
         outs = [o for o in await call(farm().list_outputs, job_id) if o.kind == "frame"]
+        if scene is not None:
+            outs = [o for o in outs if o.scene == scene]
         if frame is not None:
             outs = [o for o in outs if o.frame == frame]
         if not outs:
@@ -365,7 +412,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         resp = await call(farm()._http.get, f"/api/jobs/{job_id}/outputs/{out.id}/thumb", headers=farm()._auth)
         if resp.status_code != 200:
             return [f"Could not load the preview: HTTP {resp.status_code}"]
-        return [f"Frame {out.frame} ({out.filename}, preview scaled to fit 480 px):",
+        return [f"Frame {out.frame} ({out.path or out.filename}, preview scaled to fit 480 px):",
                 Image(data=resp.content, format="jpeg")]
 
     # ------------------------------------------------------------------ workers, Blender

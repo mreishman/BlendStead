@@ -181,6 +181,7 @@ class BlenderExecutor:
         cmd = [
             *(wrapper or []),  # e.g. xvfb-run for EEVEE on headless Linux
             *self._base(blender_cmd, blend, settings.allow_scripts),
+            *(["-S", settings.scene] if settings.scene else []),  # the scene to render
             "--python", str(self.scripts_dir / "task_setup.py"),
             "-o", str(out_dir / output_name),
             "-x", "1",

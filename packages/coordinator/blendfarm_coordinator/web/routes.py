@@ -14,11 +14,12 @@ from fastapi.templating import Jinja2Templates
 from sqlmodel import Session, select
 
 from blendfarm_core.frames import frame_list
-from blendfarm_core.schemas import JobInfo, OutputInfo, TaskInfo, TaskKind, TaskPayload, TaskStatus
+from blendfarm_core.schemas import JobInfo, JobScene, OutputInfo, TaskInfo, TaskKind, TaskPayload, TaskStatus
 
 from .. import __version__
 from ..api.workers import to_info as worker_info
 from ..auth import COOKIE, token_ok
+from ..copier import load_copy_settings
 from ..db import get_session
 from ..models import Job, Output, Project, Task, Worker
 from ..api.webhooks import info as webhook_info
@@ -81,14 +82,21 @@ class FrameCell:
     output: OutputInfo | None = None
 
 
-def frame_cells(job: JobInfo, tasks: list[TaskInfo], outputs: list[OutputInfo]) -> list[FrameCell]:
-    by_frame = {o.frame: o for o in outputs if o.frame is not None}
+def frame_cells(job: JobInfo, tasks: list[TaskInfo], outputs: list[OutputInfo],
+                scene: JobScene | None = None) -> list[FrameCell]:
+    name = scene.name if scene else None
+    if job.scenes:  # outputs and tasks of this scene only
+        outputs = [o for o in outputs if o.scene == name]
+        tasks = [t for t in tasks if t.scene == name]
+    by_frame = {o.frame: o for o in outputs if o.frame is not None and o.kind == "frame"}
     state_of: dict[int, str] = {}
     for t in tasks:
-        for f in t.frames:
-            state_of[f] = t.status.value
+        if t.kind is TaskKind.RENDER:
+            for f in t.frames:
+                state_of[f] = t.status.value
     cells = []
-    for f in frame_list(job.frame_start, job.frame_end, job.frame_step):
+    rng = (scene.frame_start, scene.frame_end, scene.frame_step) if scene else (job.frame_start, job.frame_end, job.frame_step)
+    for f in frame_list(*rng):
         if f in by_frame:
             cells.append(FrameCell(f, "done", by_frame[f]))
             continue
@@ -99,6 +107,13 @@ def frame_cells(job: JobInfo, tasks: list[TaskInfo], outputs: list[OutputInfo]) 
             state = "paused"
         cells.append(FrameCell(f, state))
     return cells
+
+
+def scene_cells(job: JobInfo, tasks: list[TaskInfo], outputs: list[OutputInfo]) -> list[tuple[JobScene | None, list[FrameCell]]]:
+    """Frame cells grouped by scene (one group with no scene for single-scene jobs)."""
+    if not job.scenes:
+        return [(None, frame_cells(job, tasks, outputs))]
+    return [(sc, frame_cells(job, tasks, outputs, sc)) for sc in job.scenes]
 
 
 PRIORITY = {"failed": 5, "running": 4, "paused": 3, "cancelled": 2, "queued": 1, "done": 0}
@@ -153,7 +168,7 @@ def _jobs_ctx(session: Session) -> dict:
                         for t in tasks]
         else:
             outs = [output_info(o) for o in session.exec(select(Output).where(Output.job_id == job.id))]
-            segments = strip(frame_cells(info, tasks, outs))
+            segments = strip([c for _sc, cells in scene_cells(info, tasks, outs) for c in cells])
         jobs.append({"job": info, "strip": segments})
     return {"jobs": jobs}
 
@@ -191,7 +206,9 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
         "final": final,
         "job": info,
         "tasks": tasks,
-        "cells": frame_cells(info, tasks, outs),
+        "scene_groups": scene_cells(info, tasks, outs),
+        "videos": [o for o in outs if o.kind == "video"],
+        "copy": load_copy_settings(session, request.app.state.settings),
         "aspect": aspect,
         "worker_names": names,
         "can": {
@@ -275,7 +292,7 @@ def project_page(project_id: str, request: Request, session: Session = Depends(g
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     return _render(request, "project.html", page="upload", project=project_info(project),
-                   **_nav_counts(session, request))
+                   copy=load_copy_settings(session, request.app.state.settings), **_nav_counts(session, request))
 
 
 @router.get("/workers", response_class=HTMLResponse)
@@ -313,7 +330,8 @@ def project_fragment(project_id: str, request: Request, session: Session = Depen
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    return _render(request, "_project.html", project=project_info(project))
+    return _render(request, "_project.html", project=project_info(project),
+                   copy=load_copy_settings(session, request.app.state.settings))
 
 
 @router.get("/notifications", response_class=HTMLResponse)
@@ -341,7 +359,8 @@ def _storage(request: Request, session: Session):
 def storage_page(request: Request, session: Session = Depends(get_session)) -> Response:
     if not _logged_in(request):
         return _login_redirect(request)
-    return _render(request, "storage.html", page="storage", info=_storage(request, session), **_nav_counts(session, request))
+    return _render(request, "storage.html", page="storage", info=_storage(request, session),
+                   copy=load_copy_settings(session, request.app.state.settings), **_nav_counts(session, request))
 
 
 @router.get("/ui/storage", response_class=HTMLResponse)

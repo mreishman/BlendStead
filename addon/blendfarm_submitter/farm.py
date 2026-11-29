@@ -161,6 +161,12 @@ class Farm:
     def job(self, job_id: str) -> dict:
         return self.request("GET", f"/api/jobs/{job_id}")
 
+    def outputs(self, job_id: str) -> list[dict]:
+        return self.request("GET", f"/api/jobs/{job_id}/outputs")
+
+    def copy_settings(self) -> dict:
+        return self.request("GET", "/api/storage/copy")
+
     def control(self, job_id: str, action: str) -> dict:
         return self.request("POST", f"/api/jobs/{job_id}/{action}")
 

@@ -33,4 +33,20 @@
   <div id="cleanup-result" class="cleanup-result" aria-live="polite" hidden></div>
   <p class="hint after-actions">Cleanup also runs on its own every 10 minutes.</p>
 </form>
+
+<form class="submit-form" id="copy-form">
+  <h2 class="section-title">Copy finished frames to a folder</h2>
+  <p class="lede">Every finished frame (and video) can also be copied to a folder this computer can write to, such as a NAS share. Each job gets its own folder inside it. Cleanup never touches the copies.</p>
+  <div class="field-row">
+    <div class="field"><label for="c-folder">Copy folder</label>
+      <input id="c-folder" name="folder" value="{{ copy.folder or '' }}" placeholder="\\nas\renders or /mnt/nas/renders"
+             autocomplete="off" spellcheck="false" aria-describedby="c-folder-hint"></div>
+  </div>
+  <p class="hint" id="c-folder-hint">A full path on the coordinator's computer. Leave it empty to stop copying. The farm checks it can write there before saving.</p>
+  <label class="check"><input type="checkbox" name="by_default" {% if copy.by_default %}checked{% endif %}>
+    Copy every new job (each job can still opt out when you start it)</label>
+  <p class="field-error" id="copy-error" role="alert" hidden></p>
+  <p class="ok" id="copy-saved" role="status" hidden>Saved.</p>
+  <button type="submit" class="primary">Save copy folder</button>
+</form>
 {% endblock %}

@@ -74,6 +74,7 @@ def create_app(
         finally:
             for task in background:
                 task.cancel()
+            app.state.copier.close()
 
     app = FastAPI(
         title="BlendFarm Coordinator",
@@ -98,6 +99,9 @@ def create_app(
     from .storage import Cleaner
 
     app.state.cleaner = Cleaner(app.state.engine, settings, app.state.blender_cache)
+    from .copier import Copier
+
+    app.state.copier = Copier(app.state.engine, settings)
     app.state.manifest = BlenderManifest(
         app.state.engine, sources=blender_sources, fetch=fetch, clock=clock
     )

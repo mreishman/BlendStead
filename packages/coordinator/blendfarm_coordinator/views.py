@@ -12,6 +12,7 @@ from blendfarm_core.schemas import (
     AssignedProject,
     Inspection,
     JobInfo,
+    JobScene,
     JobStatus,
     OutputInfo,
     ProjectInfo,
@@ -61,6 +62,7 @@ def task_info(t: Task) -> TaskInfo:
         project_id=t.project_id,
         index=t.index,
         frames=json.loads(t.frames_json),
+        scene=RenderSettings.model_validate_json(t.settings_json).scene,
         blender_version=t.blender_version,
         engine=t.engine,  # type: ignore[arg-type]
         status=TaskStatus(t.status),
@@ -81,9 +83,23 @@ def job_info(session: Session, j: Job) -> JobInfo:
         select(Task.status, func.count()).where(Task.job_id == j.id).group_by(Task.status)
     ):
         counts[status] = n
-    frames_total = len(frame_list(j.frame_start, j.frame_end, j.frame_step))
-    frames_done = session.exec(
-        select(func.count(func.distinct(Output.frame))).where(Output.job_id == j.id, Output.kind == "frame")
+    scenes = job_scenes(j)
+    done_pairs = set(session.exec(
+        select(Output.scene, Output.frame).where(Output.job_id == j.id, Output.kind == "frame").distinct()
+    ).all())
+    if scenes:
+        for sc in scenes:
+            sc.frames_done = sum(1 for scene, _f in done_pairs if scene == sc.name)
+        frames_total = sum(sc.frames_total for sc in scenes)
+        frames_done = sum(sc.frames_done for sc in scenes)
+    else:
+        frames_total = len(frame_list(j.frame_start, j.frame_end, j.frame_step))
+        frames_done = len({f for _s, f in done_pairs})
+    videos = list(session.exec(
+        select(Output.id).where(Output.job_id == j.id, Output.kind == "video").order_by(Output.created_at)
+    ).all())
+    copied = session.exec(
+        select(func.count()).where(Output.job_id == j.id, Output.copied_at.is_not(None))  # type: ignore[union-attr]
     ).one()
     tiles_done = 0
     if j.mode == "tiled":
@@ -106,9 +122,8 @@ def job_info(session: Session, j: Job) -> JobInfo:
         mode=j.mode,  # type: ignore[arg-type]
         adaptive_chunks=j.adaptive_chunks,
         make_video=j.make_video,
-        video_output_id=session.exec(
-            select(Output.id).where(Output.job_id == j.id, Output.kind == "video")
-        ).first(),
+        video_output_id=videos[0] if videos else None,
+        video_output_ids=videos,
         tile_rows=j.tile_rows,
         tile_cols=j.tile_cols,
         tiles_done=tiles_done,
@@ -123,16 +138,27 @@ def job_info(session: Session, j: Job) -> JobInfo:
         progress=round(progress, 4),
         error=j.error,
         keep=j.keep,
+        scenes=scenes,
+        copy_dir=j.copy_dir,
+        files_copied=copied,
+        copy_error=j.copy_error,
         created_at=ts(j.created_at),  # type: ignore[arg-type]
         started_at=ts(j.started_at),
         finished_at=ts(j.finished_at),
     )
 
 
+def job_scenes(j: Job) -> list[JobScene]:
+    return [JobScene.model_validate(s) for s in json.loads(j.scenes_json or "[]")]
+
+
 def output_info(o: Output) -> OutputInfo:
+    from .copier import relative_name
+
     return OutputInfo(
         id=o.id, task_id=o.task_id, frame=o.frame, filename=o.filename, size=o.size,
         kind=o.kind,  # type: ignore[arg-type]
+        scene=o.scene, path=relative_name(o),
         has_thumb=o.thumb_path is not None,
         created_at=ts(o.created_at),  # type: ignore[arg-type]
     )

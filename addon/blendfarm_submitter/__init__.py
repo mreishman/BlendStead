@@ -16,7 +16,10 @@ from . import farm, jobs, packing
 from .jobs import FINISHED, STATE, FarmSettings, SubmitSpec
 
 ADDON_ID = __package__
-FORMATS = ("PNG", "JPEG", "TIFF", "OPEN_EXR", "OPEN_EXR_MULTILAYER")
+FORMATS = ("PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER")
+FORMAT_NAMES = {"PNG": "PNG", "JPEG": "JPEG", "TIFF": "TIFF", "WEBP": "WebP", "OPEN_EXR": "OpenEXR",
+                "OPEN_EXR_MULTILAYER": "OpenEXR Multilayer"}
+DEPTHS = {"PNG": ("8", "16"), "TIFF": ("8", "16"), "OPEN_EXR": ("16", "32"), "OPEN_EXR_MULTILAYER": ("16", "32")}
 
 
 # --------------------------------------------------------------------------- settings
@@ -104,12 +107,51 @@ class BlendFarmSceneSettings(bpy.types.PropertyGroup):
     chunk_size: IntProperty(name="Frames per chunk", default=5, min=1, max=10000)
     tile_rows: IntProperty(name="Rows", default=4, min=1, max=16)
     tile_cols: IntProperty(name="Columns", default=4, min=1, max=16)
+    scenes: EnumProperty(
+        name="Scenes",
+        items=[
+            ("CURRENT", "This scene", "Render only the scene you are looking at"),
+            ("ALL", "All scenes", "Render every scene with a camera; each keeps its own frame range"),
+            ("CHOSEN", "Chosen scenes", "Tick the scenes to render"),
+        ],
+        default="CURRENT",
+    )
+    include: BoolProperty(name="Render on the farm", default=True,
+                          description="Include this scene when submitting chosen scenes")
     output_format: EnumProperty(
         name="Format",
-        items=[("SCENE", "Scene's format", "Use the format set in Output Properties")]
-        + [(f, f.replace("_", " ").title().replace("Open Exr", "OpenEXR"), "") for f in FORMATS],
-        default="SCENE",
+        items=[(f, FORMAT_NAMES[f], "") for f in FORMATS]
+        + [("SCENE", "Scene's format", "Use the format set in each scene's Output Properties")],
+        default="PNG",
     )
+    color_depth: EnumProperty(
+        name="Color Depth",
+        items=[("DEFAULT", "Default", ""), ("8", "8", "8 bits per channel"), ("16", "16", "16 bits (half float for EXR)"),
+               ("32", "32", "32-bit float (EXR)")],
+        default="DEFAULT",
+    )
+    color_mode: EnumProperty(
+        name="Color",
+        items=[("DEFAULT", "Default", ""), ("BW", "BW", ""), ("RGB", "RGB", ""), ("RGBA", "RGBA", "")],
+        default="DEFAULT",
+    )
+    quality: IntProperty(name="Quality", default=90, min=0, max=100, subtype="PERCENTAGE")
+    compression: IntProperty(name="Compression", default=15, min=0, max=100, subtype="PERCENTAGE")
+    exr_codec: EnumProperty(
+        name="Codec",
+        items=[("DEFAULT", "Default", "")] + [(c, c, "") for c in ("ZIP", "PIZ", "DWAA", "DWAB", "ZIPS", "RLE",
+                                                                    "PXR24", "B44", "B44A", "NONE")],
+        default="DEFAULT",
+    )
+    copy: EnumProperty(
+        name="Copy Frames",
+        items=[("FARM", "Farm's setting", "Copy if the farm copies every job by default"),
+               ("YES", "Copy", "Also copy finished frames to the farm's copy folder (e.g. a NAS)"),
+               ("NO", "Don't copy", "")],
+        default="FARM",
+    )
+    copy_subfolder: StringProperty(name="Folder", default="",
+                                   description="Folder inside the farm's copy folder (empty: the job name)")
     make_video: BoolProperty(name="Also make an MP4", default=False,
                              description="After the last frame, turn the frames into an H.264 video")
     priority: IntProperty(name="Priority", default=0, min=-100, max=100)
@@ -137,21 +179,58 @@ def this_blender_version() -> str:
     return "{}.{}.{}".format(*bpy.app.version)
 
 
+def chosen_scenes(scene) -> list[str]:
+    """Names of the scenes to render, in the file's order."""
+    bf = scene.blendfarm
+    if bf.scenes == "ALL":
+        return [s.name for s in bpy.data.scenes if s.camera]
+    if bf.scenes == "CHOSEN":
+        return [s.name for s in bpy.data.scenes if s.blendfarm.include]
+    return [scene.name]
+
+
+def image_options(bf) -> dict:
+    fmt = bf.output_format
+    out = {}
+    if bf.color_depth != "DEFAULT" and bf.color_depth in DEPTHS.get(fmt, ()):
+        out["color_depth"] = bf.color_depth
+    if bf.color_mode != "DEFAULT" and not (fmt == "JPEG" and bf.color_mode == "RGBA"):
+        out["color_mode"] = bf.color_mode
+    if fmt in ("JPEG", "WEBP"):
+        out["quality"] = bf.quality
+    if fmt == "PNG" and bf.compression != 15:
+        out["compression"] = bf.compression
+    if fmt.startswith("OPEN_EXR") and bf.exr_codec != "DEFAULT":
+        out["exr_codec"] = bf.exr_codec
+    return out
+
+
 def job_request(scene) -> dict:
     bf = scene.blendfarm
+    names = chosen_scenes(scene)
+    base = bpy.path.display_name_from_filepath(bpy.data.filepath)
     job = {
-        "name": f"{bpy.path.display_name_from_filepath(bpy.data.filepath)} / {scene.name}",
-        "output_format": scene_format(scene) if bf.output_format == "SCENE" else bf.output_format,
+        "name": f"{base} / {names[0]}" if len(names) == 1 else f"{base} / {len(names)} scenes",
+        "output_format": bf.output_format,
         "priority": bf.priority,
         "allow_scripts": bf.allow_scripts,
+        "scenes": names,
     }
+    if image := image_options(bf):
+        job["image"] = image
+    if bf.copy != "FARM":
+        job["copy_frames"] = bf.copy == "YES"
+    if bf.copy != "NO" and bf.copy_subfolder.strip():
+        job["copy_subfolder"] = bf.copy_subfolder.strip()
     if bf.use_this_blender and bpy.app.version_cycle == "release":
         job["blender_version"] = this_blender_version()
     if bf.mode == "STILL":
         job.update(tiles=f"{bf.tile_rows}x{bf.tile_cols}", frame=scene.frame_current)
         return job
     if bf.use_scene_range:
-        job.update(frame_start=scene.frame_start, frame_end=scene.frame_end, frame_step=scene.frame_step)
+        if len(names) == 1:  # several scenes: each keeps its own range
+            own = bpy.data.scenes[names[0]]
+            job.update(frame_start=own.frame_start, frame_end=own.frame_end, frame_step=own.frame_step)
     else:
         job.update(frame_start=bf.frame_start, frame_end=bf.frame_end, frame_step=bf.frame_step)
     if not bf.chunk_auto:
@@ -224,6 +303,16 @@ class BLENDFARM_OT_submit(bpy.types.Operator):
                 self.report({"WARNING"}, "Submitting the last saved version; unsaved changes are not included")
         if bf.mode == "STILL" and scene.render.engine != "CYCLES":
             self.report({"ERROR"}, "Tiled stills need Cycles; render an animation of one frame instead")
+            return {"CANCELLED"}
+        names = chosen_scenes(scene)
+        if not names:
+            self.report({"ERROR"}, "Choose at least one scene to render")
+            return {"CANCELLED"}
+        if bf.mode == "STILL" and len(names) > 1:
+            self.report({"ERROR"}, "A tiled still renders one scene; choose 'This scene'")
+            return {"CANCELLED"}
+        if no_camera := [n for n in names if bpy.data.scenes[n].camera is None]:
+            self.report({"ERROR"}, f"Scene {no_camera[0]!r} has no camera, so it cannot be rendered")
             return {"CANCELLED"}
 
         spec = SubmitSpec(farm=settings, scene=scene.name, method=bf.method, blend_path=bpy.data.filepath,
@@ -364,6 +453,15 @@ def draw_settings(layout, scene):
     layout.use_property_decorate = False
     layout.prop(bf, "method")
     layout.prop(bf, "mode")
+    if len(bpy.data.scenes) > 1 and bf.mode == "ANIMATION":
+        layout.prop(bf, "scenes")
+        if bf.scenes == "CHOSEN":
+            box = layout.column(heading="Render", align=True)
+            for s in bpy.data.scenes:
+                row = box.row()
+                row.enabled = s.camera is not None
+                row.prop(s.blendfarm, "include", text=f"{s.name}  ({s.frame_start}-{s.frame_end})"
+                         + ("" if s.camera else ", no camera"))
     col = layout.column()
     if bf.mode == "STILL":
         row = col.row(align=True)
@@ -374,7 +472,9 @@ def draw_settings(layout, scene):
             note(col, "Tiles need Cycles", "ERROR")
     else:
         step = f", every {scene.frame_step}" if scene.frame_step > 1 else ""
-        col.prop(bf, "use_scene_range", text=f"Scene range ({scene.frame_start}-{scene.frame_end}{step})")
+        several = len(chosen_scenes(scene)) > 1
+        col.prop(bf, "use_scene_range", text="Each scene's own range" if several
+                 else f"Scene range ({scene.frame_start}-{scene.frame_end}{step})")
         if not bf.use_scene_range:
             sub = col.column(align=True)
             sub.prop(bf, "frame_start")
@@ -385,10 +485,21 @@ def draw_settings(layout, scene):
             col.prop(bf, "chunk_size")
         col.prop(bf, "make_video")
     layout.prop(bf, "output_format")
+    fmt = bf.output_format
+    if fmt in DEPTHS:
+        layout.prop(bf, "color_depth")
+    if fmt != "SCENE":
+        layout.prop(bf, "color_mode")
+    if fmt in ("JPEG", "WEBP"):
+        layout.prop(bf, "quality")
+    if fmt == "PNG":
+        layout.prop(bf, "compression")
+    if fmt.startswith("OPEN_EXR"):
+        layout.prop(bf, "exr_codec")
     if bf.make_video and bf.mode == "ANIMATION":
-        fmt = scene_format(scene) if bf.output_format == "SCENE" else bf.output_format
-        if fmt.startswith("OPEN_EXR"):
-            note(layout, "An MP4 needs PNG, JPEG or TIFF frames", "ERROR")
+        shown = scene_format(scene) if fmt == "SCENE" else fmt
+        if shown.startswith("OPEN_EXR"):
+            note(layout, "An MP4 needs PNG, JPEG, TIFF or WebP frames", "ERROR")
 
 
 class BLENDFARM_PT_main(bpy.types.Panel):
@@ -488,6 +599,17 @@ class BLENDFARM_PT_options(bpy.types.Panel):
         col.prop(bf, "use_this_blender", text=f"Use {this_blender_version()}")
         layout.prop(bf, "allow_scripts")
         layout.prop(bf, "allow_missing")
+        copy = STATE.copy
+        if copy is None:
+            jobs.check_farm(farm_settings(context))
+            STATE.copy = {}
+        elif copy.get("folder"):
+            layout.prop(bf, "copy")
+            note(layout, f"to {copy['folder']}" + (" (on by default)" if copy.get("by_default") else ""))
+            if bf.copy == "YES" or (bf.copy == "FARM" and copy.get("by_default")):
+                layout.prop(bf, "copy_subfolder")
+        else:
+            note(layout, "Copying frames to a folder: set one on the farm's Storage page")
 
 
 def wrap(text: str, width: int) -> list[str]:

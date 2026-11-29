@@ -35,7 +35,7 @@ from blendfarm_core.schemas import (
 from ..auth import require_token
 from ..db import get_session
 from ..models import Output, Project, Task, Worker
-from ..scheduler import claim_next, fail_task, frames_present, prefetch_versions
+from ..scheduler import claim_next, fail_task, frames_present, prefetch_versions, task_scene
 from ..views import assigned_project, task_info
 
 router = APIRouter(prefix="/api/workers", tags=["workers"], dependencies=[Depends(require_token)])
@@ -247,7 +247,7 @@ def claim(
                 project = session.get(Project, task.project_id)
                 assert project is not None
                 frames = json.loads(task.frames_json)
-                skip = sorted(frames_present(session, task.job_id, frames)) if task.job_id else []
+                skip = sorted(frames_present(session, task.job_id, frames, task_scene(task))) if task.job_id else []
                 payload = _payload(session, task)
                 return ClaimResponse(
                     assignment=TaskAssignment(
@@ -270,8 +270,11 @@ def _payload(session: Session, task: Task) -> TaskPayload | None:
         return None
     payload = TaskPayload.model_validate_json(task.payload_json)
     if task.kind == TaskKind.ENCODE.value:
+        scene = task_scene(task)
+        same_scene = Output.scene == scene if scene is not None else Output.scene.is_(None)  # type: ignore[union-attr]
         frames = session.exec(
-            select(Output).where(Output.job_id == task.job_id, Output.kind == "frame").order_by(Output.frame)
+            select(Output).where(Output.job_id == task.job_id, Output.kind == "frame", same_scene)
+            .order_by(Output.frame)
         ).all()
         payload.frames = [OutputRef(output_id=o.id, filename=o.filename, frame=o.frame) for o in frames]
         return payload

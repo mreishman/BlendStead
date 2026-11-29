@@ -167,9 +167,9 @@ td.actions-cell .row-actions { flex-wrap: nowrap; }
 .tile img:not(.seen) { animation: develop 0.6s ease-out; }
 .final-frame { display: block; max-width: min(100%, 960px); aspect-ratio: var(--aspect); background: #171a1e; border-radius: 2px; overflow: hidden; }
 .final-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.mode-choice { border: 0; padding: 0; margin: 0 0 1rem; }
-.mode-choice legend { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.25rem; }
-.mode-choice label.check { margin: 0.35rem 0; }
+.mode-choice, .scene-choice { border: 0; padding: 0; margin: 0 0 1rem; }
+.mode-choice legend, .scene-choice legend { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.25rem; }
+.mode-choice label.check, .scene-choice label.check { margin: 0.35rem 0; }
 
 /* ---------------------------------------------------------------- tables */
 table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
@@ -272,3 +272,5 @@ dialog pre { margin: 0; padding: 1rem; overflow: auto; max-height: calc(85vh - 4
 .kept { color: var(--done); }
 .hint.after-actions { margin-top: 0.75rem; }
 .usage-bar .limit-mark { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--fail); }
+.facts .wide { grid-column: 1 / -1; }
+code.path { overflow-wrap: anywhere; }

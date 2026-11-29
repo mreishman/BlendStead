@@ -16,6 +16,7 @@ Environment knobs:
   FAKE_BLENDER_FRAMES=a-b     frame range reported by inspection (default 1-7)
   FAKE_BLENDER_RES=WxH        resolution reported by inspection (default 64x36)
   FAKE_BLENDER_MISSING=a,b    missing files reported by inspection
+  FAKE_BLENDER_SCENES=A:1-7,B:1-3,C:1-2:nocam   scenes and frame ranges (default: one "Scene")
 """
 
 import json
@@ -89,13 +90,26 @@ def main():
             "view_layers": ["ViewLayer"], "missing_files": [m for m in os.environ.get("FAKE_BLENDER_MISSING", "").split(",") if m], "absolute_paths": [],
             "frame_current": start, "uses_compositor": False,
         }
+        if spec := os.environ.get("FAKE_BLENDER_SCENES"):
+            details = []
+            for item in spec.split(","):
+                name, rng, *flags = item.split(":")
+                a, b = map(int, rng.split("-"))
+                details.append({"name": name, "engine": "CYCLES", "frame_start": a, "frame_end": b, "frame_step": 1,
+                                "frame_current": a, "fps": 24.0, "resolution_x": rx, "resolution_y": ry,
+                                "resolution_percentage": 100, "samples": 2, "output_format": "PNG",
+                                "camera": None if "nocam" in flags else "Camera", "uses_compositor": False})
+            first = details[0]
+            result.update(scene=first["name"], scenes=[d["name"] for d in details], scene_details=details,
+                          frame_start=first["frame_start"], frame_end=first["frame_end"])
         Path(after(script_args, "--out")).write_text(json.dumps(result))
         return 0
 
     settings = json.loads(Path(after(script_args, "--settings")).read_text())
     fmt = settings.get("output_format", "PNG")
-    ext = {"PNG": ".png", "OPEN_EXR": ".exr", "JPEG": ".jpg"}.get(fmt, ".png")
-    print(f"BLENDFARM engine=CYCLES device=CPU format={fmt}")
+    ext = {"PNG": ".png", "OPEN_EXR": ".exr", "JPEG": ".jpg", "TIFF": ".tif", "WEBP": ".webp"}.get(fmt, ".png")
+    scene = after(blender_args, "-S") if "-S" in blender_args else "Scene"
+    print(f"BLENDFARM scene={scene!r} engine=CYCLES device=CPU format={fmt} image={settings.get('image')}")
     pattern = after(blender_args, "-o")
     fail_at = os.environ.get("FAKE_BLENDER_FAIL_FRAME")
     tile = settings.get("tile")
@@ -109,7 +123,8 @@ def main():
         if tile:
             position_image(tile["width"], tile["height"], tile["render_rect"], tile["height"]).save(path, "PNG")
         else:
-            path.write_bytes(b"\x89PNG fake frame %d" % frame)
+            body = b"\x89PNG fake frame %d" % frame
+            path.write_bytes(body + (b" of %s" % scene.encode() if "-S" in blender_args else b""))
         print(f"Saved: '{path}'")
         print(" Time: 00:00.01 (Saving: 00:00.00)")
     return 0

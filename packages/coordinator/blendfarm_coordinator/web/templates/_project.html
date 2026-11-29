@@ -35,6 +35,21 @@
       <input id="f-name" name="name" value="{{ project.filename.rsplit('.', 1)[0] }}">
     </div>
   </div>
+  {% if insp.scene_details | length > 1 %}
+  <fieldset class="scene-choice" id="scene-choice">
+    <legend>Scenes</legend>
+    {% for d in insp.scene_details %}
+    <label class="check"><input type="checkbox" name="scenes" value="{{ d.name }}"
+        data-start="{{ d.frame_start }}" data-end="{{ d.frame_end }}" data-current="{{ d.frame_current if d.frame_current is not none else d.frame_start }}"
+        {% if d.name == insp.scene and d.camera %}checked{% endif %} {% if not d.camera %}disabled{% endif %}>
+      {{ d.name }} <span class="muted">frames {{ d.frame_start }}–{{ d.frame_end }}, {{ d.engine | replace("BLENDER_", "") | title }}{% if d.name == insp.scene %}, active when saved{% endif %}{% if not d.camera %}, no camera{% endif %}</span></label>
+    {% endfor %}
+    <button type="button" class="link" id="all-scenes">Select every scene with a camera</button>
+  </fieldset>
+  {% elif insp.scenes | length > 1 %}
+  <p class="hint">This file has {{ insp.scenes | length }} scenes. It was checked before the farm could list them, so only <b>{{ insp.scene }}</b> can render.
+    <button type="button" class="link" data-post="/api/projects/{{ project.id }}/inspect">Check it again</button> to choose others.</p>
+  {% endif %}
   <fieldset class="mode-choice">
     <legend>What to render</legend>
     <label class="check"><input type="radio" name="mode" value="animation" checked> Animation: a range of frames, split into chunks</label>
@@ -53,10 +68,12 @@
   {% if insp.uses_compositor %}
   <p class="notice warn mode-tiled" hidden>This scene uses the compositor. Tiles are rendered without it, so effects such as glare and blur will be missing from a tiled still.</p>
   {% endif %}
+  <label class="check multi-scene-only" hidden><input type="checkbox" name="same_range" id="f-same-range">
+    Use one frame range for every scene (otherwise each scene renders its own range)</label>
   <div class="field-row mode-animation">
-    <div class="field small"><label for="f-start">First frame</label>
+    <div class="field small range-field"><label for="f-start">First frame</label>
       <input id="f-start" name="frame_start" type="number" value="{{ insp.frame_start }}" required></div>
-    <div class="field small"><label for="f-end">Last frame</label>
+    <div class="field small range-field"><label for="f-end">Last frame</label>
       <input id="f-end" name="frame_end" type="number" value="{{ insp.frame_end }}" required></div>
     <div class="field small"><label for="f-step">Every nth frame</label>
       <input id="f-step" name="frame_step" type="number" min="1" value="{{ insp.frame_step or 1 }}"></div>
@@ -79,15 +96,52 @@
       <input id="f-res" name="resolution_pct" type="number" min="1" max="1000" placeholder="{{ insp.resolution_percentage }}"></div>
     <div class="field"><label for="f-format">File format</label>
       <select id="f-format" name="output_format">
-        <option value="PNG">PNG</option>
-        <option value="OPEN_EXR">OpenEXR</option>
-        <option value="OPEN_EXR_MULTILAYER">OpenEXR multilayer</option>
+        <option value="PNG" selected>PNG</option>
         <option value="JPEG">JPEG</option>
         <option value="TIFF">TIFF</option>
+        <option value="WEBP">WebP</option>
+        <option value="OPEN_EXR">OpenEXR</option>
+        <option value="OPEN_EXR_MULTILAYER">OpenEXR multilayer (all passes)</option>
+        <option value="SCENE">As set in the scene ({{ insp.output_format | replace("_", " ") | title }})</option>
+      </select></div>
+  </div>
+  <div class="field-row format-options">
+    <div class="field small fmt-opt" data-formats="PNG TIFF OPEN_EXR OPEN_EXR_MULTILAYER SCENE"><label for="f-depth">Colour depth</label>
+      <select id="f-depth" name="color_depth">
+        <option value="">Default</option>
+        <option value="8" data-formats="PNG TIFF SCENE">8-bit</option>
+        <option value="16" data-formats="PNG TIFF SCENE">16-bit</option>
+        <option value="16" data-formats="OPEN_EXR OPEN_EXR_MULTILAYER">Half float (16-bit)</option>
+        <option value="32" data-formats="OPEN_EXR OPEN_EXR_MULTILAYER SCENE">Full float (32-bit)</option>
+      </select></div>
+    <div class="field small fmt-opt" data-formats="PNG JPEG TIFF WEBP OPEN_EXR OPEN_EXR_MULTILAYER SCENE"><label for="f-mode">Colour</label>
+      <select id="f-mode" name="color_mode">
+        <option value="">Default</option><option value="BW">Black and white</option>
+        <option value="RGB">RGB</option><option value="RGBA" data-formats="PNG TIFF WEBP OPEN_EXR OPEN_EXR_MULTILAYER SCENE">RGB with alpha</option>
+      </select></div>
+    <div class="field small fmt-opt" data-formats="JPEG WEBP"><label for="f-quality">Quality %</label>
+      <input id="f-quality" name="quality" type="number" min="0" max="100" placeholder="90"></div>
+    <div class="field small fmt-opt" data-formats="PNG"><label for="f-compression">Compression %</label>
+      <input id="f-compression" name="compression" type="number" min="0" max="100" placeholder="15"></div>
+    <div class="field small fmt-opt" data-formats="OPEN_EXR OPEN_EXR_MULTILAYER"><label for="f-codec">EXR codec</label>
+      <select id="f-codec" name="exr_codec">
+        <option value="">Default (ZIP)</option>
+        {% for c in ["ZIP", "PIZ", "DWAA", "DWAB", "ZIPS", "RLE", "PXR24", "B44", "B44A", "NONE"] %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
       </select></div>
   </div>
   <label class="check mode-animation"><input type="checkbox" name="make_video">
-    Also make an MP4 from the frames when they are done (PNG, JPEG or TIFF frames)</label>
+    Also make an MP4 from the frames when they are done (PNG, JPEG, TIFF or WebP frames; one per scene)</label>
+  {% if copy.folder %}
+  <label class="check"><input type="checkbox" name="copy_frames" id="f-copy" {% if copy.by_default %}checked{% endif %}>
+    <span>Copy finished frames to <code class="path">{{ copy.folder }}</code></span></label>
+  <div class="field-row copy-opt">
+    <div class="field"><label for="f-copy-sub">Folder inside it</label>
+      <input id="f-copy-sub" name="copy_subfolder" placeholder="The job name" aria-describedby="copy-hint"></div>
+  </div>
+  <p class="hint copy-opt" id="copy-hint">Frames are copied as they finish; several scenes each get their own folder.</p>
+  {% else %}
+  <p class="hint">To also copy finished frames to a NAS or shared folder, set a copy folder on the <a href="/storage">Storage page</a>.</p>
+  {% endif %}
   <label class="check"><input type="checkbox" name="allow_scripts">
     Run Python scripts saved in the file (needed for some rigs and drivers; only for files you trust)</label>
   <p class="field-error" id="submit-error" role="alert" hidden></p>

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session
 
-from blendfarm_core.schemas import CleanupReport, StorageInfo, StoragePolicy
+from blendfarm_core.schemas import CleanupReport, CopySettings, StorageInfo, StoragePolicy
 
 from ..auth import require_token
+from ..copier import check_folder, load_copy_settings, save_copy_settings
 from ..db import get_session
 from ..storage import save_policy, storage_info
 from .deps import now, settings
@@ -33,3 +34,22 @@ def set_policy(body: StoragePolicy, request: Request, session: Session = Depends
 async def cleanup(request: Request, dry_run: bool = Query(default=False)) -> CleanupReport:
     """Apply the policy now. ``dry_run=true`` lists what would be removed and removes nothing."""
     return await run_in_threadpool(request.app.state.cleaner.run, now(request), dry_run=dry_run)
+
+
+@router.get("/copy", response_model=CopySettings)
+def get_copy(request: Request, session: Session = Depends(get_session)) -> CopySettings:
+    """Where finished frames are copied (e.g. a NAS share), and whether new jobs copy by default."""
+    return load_copy_settings(session, settings(request))
+
+
+@router.put("/copy", response_model=CopySettings)
+async def set_copy(body: CopySettings, request: Request) -> CopySettings:
+    """Set the copy folder. The coordinator checks that it can write there before saving."""
+    folder = (body.folder or "").strip() or None
+    if folder and (problem := await run_in_threadpool(check_folder, folder)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+    value = CopySettings(folder=folder, by_default=body.by_default and bool(folder))
+    with Session(request.app.state.engine) as session:
+        save_copy_settings(session, value)
+        session.commit()
+    return value

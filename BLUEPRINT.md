@@ -1,7 +1,7 @@
 # Blender Local Render Farm — Blueprint
 
 > Working name: **BlendFarm**
-> Status: design blueprint, v0.6 (2026-11-28). Phases 1–6 built.
+> Status: design blueprint, v0.7 (2026-11-28). Phases 1–6 built; scenes, image formats and NAS copy added after.
 
 ## 0. Decisions at a glance
 
@@ -567,7 +567,18 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 | Worker sleep or power-off mid-task | Leases plus per-frame uploads; only the unfinished frames are re-rendered |
 
 **Open questions to settle during build**
-1. Should finished frames also be copied to a folder of your choice on the coordinator (for example a NAS path), in addition to download?
-2. Default output format for animations: EXR (best for compositing) or PNG (smaller, easy to preview)?
-3. Should the dashboard support several scenes or view layers per job, or one scene per job in v1?
+1. ~~Copy finished frames to a folder such as a NAS?~~ Built.
+   - **Setting:** a farm-wide copy folder (`CopySettings` in `farm_settings`, `BLENDFARM_COPY_DIR`), checked for write access when set, plus "copy by default".
+   - **Per job:** `copy_frames` and `copy_subfolder`. Copies go into `<copy folder>/<sub-folder or "job name (id)">/[<scene>/]`.
+   - **How it copies:** a 2-thread `Copier` runs after each frame or video upload. It writes to a `.part` file, then renames it. Each output gets a `copied_at` time; failures go in `Job.copy_error`, and the `copy-again` action requeues everything.
+2. ~~Default output format: EXR or PNG?~~ **PNG**.
+   - **Formats:** JPEG, TIFF, WebP, OpenEXR, OpenEXR multilayer, or `SCENE` (each scene's own settings; video formats fall back to PNG).
+   - **`ImageOptions`:** colour depth, colour mode, quality, PNG compression and EXR codec. They are validated against the format on submit and applied by the worker's `apply_image_options`.
+3. ~~Several scenes per job?~~ Built.
+   - **Inspection:** it lists every scene (`scene_details`: range, engine, resolution, camera, format).
+   - **Submitting:** `JobCreate.scenes` / `all_scenes`.
+   - **Per scene:** each scene keeps its own frame range unless `frame_start`/`frame_end` are given.
+   - **How tasks carry it:** a task's `RenderSettings.scene` makes the worker run Blender with `-S <scene>`. Outputs record their scene and, for several scenes, live in a per-scene folder.
+   - **Chunking and video:** adaptive rechunking keeps scenes apart, and video encoding makes one MP4 per scene.
+   - **Limits:** tiled stills take one scene. View layers are still rendered together, as Blender saves them.
 4. ~~Is an MP4 preview of animations wanted in v1?~~ Built in Phase 5 as an option (`make_video`), encoded by a worker's Blender.

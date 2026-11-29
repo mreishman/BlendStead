@@ -42,6 +42,9 @@ class Settings:
     blender_cache_gb: float | None = 30.0
     upload_expiry_h: float = 24.0  # unfinished uploads older than this are removed
     cleanup_interval_s: float = 600.0
+    # Copy finished frames to this folder (e.g. a NAS share); the dashboard can change it.
+    copy_dir: str | None = None
+    copy_by_default: bool = True  # with copy_dir set: copy every job unless it opts out
     # HTTPS: certificate and key files (PEM). tls_self_signed makes them on first run.
     tls_cert: Path | None = None
     tls_key: Path | None = None
@@ -97,6 +100,8 @@ class Settings:
             retention_days=_float_env("BLENDFARM_RETENTION_DAYS"),
             max_storage_gb=_float_env("BLENDFARM_MAX_STORAGE_GB"),
             blender_cache_gb=_float_env("BLENDFARM_BLENDER_CACHE_GB", 30.0),
+            copy_dir=os.environ.get("BLENDFARM_COPY_DIR") or None,
+            copy_by_default=os.environ.get("BLENDFARM_COPY_BY_DEFAULT", "1").lower() not in ("0", "false", "no"),
         )
 
 

@@ -206,15 +206,38 @@ document.addEventListener("submit", async (e) => {
   const job = { project_id: form.dataset.project, allow_scripts: data.get("allow_scripts") === "on" };
   const tiled = data.get("mode") === "tiled";
   for (const key of ["name", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
+  const scenes = data.getAll("scenes");
+  if (form.querySelector("#scene-choice")) job.scenes = scenes;
+  const ownRanges = !tiled && scenes.length > 1 && data.get("same_range") !== "on";
   const numbers = tiled ? ["frame", "samples", "resolution_pct"]
                         : ["frame_start", "frame_end", "frame_step", "chunk_size", "samples", "resolution_pct"];
   for (const key of numbers) {
+    if (ownRanges && (key === "frame_start" || key === "frame_end")) continue;
     if (data.get(key) !== null && data.get(key) !== "") job[key] = Number(data.get(key));
   }
   if (tiled) job.tiles = data.get("tiles");
   if (!tiled && data.get("make_video") === "on") job.make_video = true;
+  const image = {};
+  for (const key of ["color_depth", "color_mode", "exr_codec"]) {
+    const el = form.elements[key];
+    if (el && !el.closest(".fmt-opt").hidden && el.value) image[key] = el.value;
+  }
+  for (const key of ["quality", "compression"]) {
+    const el = form.elements[key];
+    if (el && !el.closest(".fmt-opt").hidden && el.value !== "") image[key] = Number(el.value);
+  }
+  if (Object.keys(image).length) job.image = image;
+  if (form.elements.copy_frames) {
+    job.copy_frames = form.elements.copy_frames.checked;
+    if (job.copy_frames && data.get("copy_subfolder")) job.copy_subfolder = data.get("copy_subfolder");
+  }
   const errorBox = document.getElementById("submit-error");
   const button = form.querySelector("button[type=submit]");
+  if (form.querySelector("#scene-choice") && !scenes.length) {
+    errorBox.textContent = "Choose at least one scene.";
+    errorBox.hidden = false;
+    return;
+  }
   button.disabled = true;
   try {
     const created = await call("POST", "/api/jobs", job);
@@ -225,6 +248,50 @@ document.addEventListener("submit", async (e) => {
     button.disabled = false;
   }
 });
+
+// Render form: show only the settings that apply to the chosen format, scenes and copy option.
+function updateSubmitForm(form) {
+  const fmt = form.elements.output_format?.value;
+  form.querySelectorAll(".fmt-opt").forEach((box) => {
+    box.hidden = !box.dataset.formats.split(" ").includes(fmt);
+    const select = box.querySelector("select");
+    if (!select) return;
+    for (const opt of select.options) {
+      opt.hidden = Boolean(opt.dataset.formats) && !opt.dataset.formats.split(" ").includes(fmt);
+    }
+    if (select.selectedOptions[0]?.hidden) select.value = "";
+  });
+  const ticked = [...form.querySelectorAll("input[name=scenes]:checked")];
+  const several = ticked.length > 1;
+  form.querySelectorAll(".multi-scene-only").forEach((el) => { el.hidden = !several || form.elements.mode.value === "tiled"; });
+  const same = form.elements.same_range?.checked;
+  for (const name of ["frame_start", "frame_end"]) {
+    const input = form.elements[name];
+    input.disabled = several && !same;
+    input.closest(".range-field").hidden = several && !same;
+    if (ticked.length === 1 && !input.dataset.touched) input.value = ticked[0].dataset[name === "frame_start" ? "start" : "end"];
+  }
+  if (ticked.length === 1 && form.elements.frame && !form.elements.frame.dataset.touched) form.elements.frame.value = ticked[0].dataset.current;
+  const copy = form.elements.copy_frames;
+  form.querySelectorAll(".copy-opt").forEach((el) => { el.hidden = !copy?.checked; });
+}
+document.addEventListener("change", (e) => {
+  const form = e.target.closest("#submit-form");
+  if (!form) return;
+  if (["frame_start", "frame_end", "frame"].includes(e.target.name)) e.target.dataset.touched = "1";
+  updateSubmitForm(form);
+});
+document.addEventListener("click", (e) => {
+  if (e.target.id !== "all-scenes") return;
+  const form = e.target.closest("form");
+  form.querySelectorAll("input[name=scenes]:not(:disabled)").forEach((box) => { box.checked = true; });
+  updateSubmitForm(form);
+});
+// The form arrives in a fragment once inspection finishes; set it up whenever it appears.
+new MutationObserver(() => {
+  const form = document.getElementById("submit-form");
+  if (form && !form.dataset.ready) { form.dataset.ready = "1"; updateSubmitForm(form); }
+}).observe(document.documentElement, { childList: true, subtree: true });
 
 // ------------------------------------------------------------------ desktop notifications
 const NOTIFY_KEY = "blendfarm.notify";
@@ -292,6 +359,31 @@ function fmtSize(n) {
     n /= 1024;
   }
 }
+
+// Copy folder (NAS).
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("#copy-form");
+  if (!form) return;
+  e.preventDefault();
+  const errorBox = document.getElementById("copy-error");
+  const saved = document.getElementById("copy-saved");
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  saved.hidden = true;
+  try {
+    const value = await call("PUT", "/api/storage/copy", {
+      folder: form.elements.folder.value.trim() || null, by_default: form.elements.by_default.checked });
+    form.elements.folder.value = value.folder || "";
+    form.elements.by_default.checked = value.by_default;
+    errorBox.hidden = true;
+    saved.hidden = false;
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 // Storage rules: empty boxes mean "no limit".
 document.addEventListener("submit", async (e) => {

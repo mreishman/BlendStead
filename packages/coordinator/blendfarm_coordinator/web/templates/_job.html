@@ -18,12 +18,15 @@
   </div>
   <div class="actions">
     {% if can.download %}<a class="button primary" href="/api/jobs/{{ job.id }}/download.zip" download>Download frames</a>{% endif %}
-    {% if job.video_output_id %}<a class="button" href="/api/jobs/{{ job.id }}/outputs/{{ job.video_output_id }}" download>Download video</a>{% endif %}
+    {% for v in videos %}<a class="button" href="/api/jobs/{{ job.id }}/outputs/{{ v.id }}" download>Download {% if v.scene and job.scenes | length > 1 %}{{ v.scene }} {% endif %}video</a>{% endfor %}
     {% if can.pause %}<button type="button" data-post="/api/jobs/{{ job.id }}/pause">Pause</button>{% endif %}
     {% if can.resume %}<button type="button" class="primary" data-post="/api/jobs/{{ job.id }}/resume">Resume</button>{% endif %}
     {% if can.retry %}<button type="button" data-post="/api/jobs/{{ job.id }}/retry-failed">Retry failed frames</button>{% endif %}
     {% if can.cancel %}<button type="button" class="danger" data-post="/api/jobs/{{ job.id }}/cancel"
         data-confirm="Cancel this render? Frames already rendered are kept.">Cancel render</button>{% endif %}
+    {% if (job.copy_dir and (job.copy_error or job.files_copied < job.frames_done)) or (not job.copy_dir and copy.folder and job.frames_done) %}
+    <button type="button" class="quiet" data-post="/api/jobs/{{ job.id }}/copy-again"
+        title="Copy every finished frame to {{ job.copy_dir or copy.folder }}">{{ "Copy again" if job.copy_dir else "Copy to folder" }}</button>{% endif %}
     {% if job.keep %}<button type="button" class="quiet" data-post="/api/jobs/{{ job.id }}/unkeep">Stop keeping</button>
     {% else %}<button type="button" class="quiet" data-post="/api/jobs/{{ job.id }}/keep"
         title="Automatic cleanup never removes a kept job">Keep</button>{% endif %}
@@ -37,11 +40,16 @@
   {% if job.mode == "tiled" %}
   <div><dt>Frame</dt><dd>{{ job.frame_start }}, {{ job.tile_rows }} × {{ job.tile_cols }} tiles</dd></div>
   {% else %}
-  <div><dt>Frames</dt><dd>{{ job.frame_start }}–{{ job.frame_end }}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
+  <div><dt>Frames</dt><dd>{% if job.scenes | length > 1 %}{{ job.frames_total }} in {{ job.scenes | length }} scenes{% else %}{{ job.frame_start }}–{{ job.frame_end }}{% endif %}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
   {% endif %}
-  <div><dt>Engine</dt><dd>{{ job.engine or "Scene setting" }}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
+  <div><dt>Engine</dt><dd>{% if job.scenes | length > 1 %}{{ job.scenes | map(attribute="engine") | map("default", "Scene setting", true) | unique | join(", ") }}{% else %}{{ job.engine or "Scene setting" }}{% endif %}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
   <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
-  <div><dt>Output</dt><dd>{{ job.settings.output_format }}{% if job.settings.resolution_pct %} at {{ job.settings.resolution_pct }}%{% endif %}</dd></div>
+  {% if job.scenes %}<div><dt>{{ "Scenes" if job.scenes | length > 1 else "Scene" }}</dt><dd>{{ job.scenes | map(attribute="name") | join(", ") }}</dd></div>{% endif %}
+  <div><dt>Output</dt><dd>{{ {"SCENE": "Scene's format", "OPEN_EXR": "OpenEXR", "OPEN_EXR_MULTILAYER": "OpenEXR multilayer", "WEBP": "WebP"}.get(job.settings.output_format, job.settings.output_format) }}
+    {%- if job.settings.image %}{% set im = job.settings.image %}{% if im.color_depth %}, {{ im.color_depth }}-bit{% endif %}{% if im.color_mode %}, {{ im.color_mode }}{% endif %}{% if im.quality is not none %}, quality {{ im.quality }}{% endif %}{% if im.compression is not none %}, compression {{ im.compression }}%{% endif %}{% if im.exr_codec %}, {{ im.exr_codec }}{% endif %}{% endif %}
+    {%- if job.settings.resolution_pct %} at {{ job.settings.resolution_pct }}%{% endif %}</dd></div>
+  {% if job.copy_dir %}<div class="wide"><dt>Copied to</dt><dd><code>{{ job.copy_dir }}</code>: {{ job.files_copied }} file{{ "" if job.files_copied == 1 else "s" }}
+    {%- if job.copy_error %}<br><span class="bad">{{ job.copy_error }}</span>{% endif %}</dd></div>{% endif %}
   {% if job.make_video %}<div><dt>Video</dt><dd>{% if job.video_output_id %}MP4 ready{% else %}MP4 once all frames are done{% endif %}</dd></div>{% endif %}
   {% if job.mode != "tiled" %}<div><dt>Chunks</dt><dd>{{ job.chunk_size }} frames each{% if job.adaptive_chunks %}, sized from render time{% endif %}</dd></div>{% endif %}
 </dl>
@@ -73,7 +81,8 @@
 <p class="hint">Each tile renders with a margin of extra pixels so the denoiser sees past its edges; the margins are cropped when the tiles are stitched.</p>
 {% endif %}
 {% else %}
-<h2 class="section-title">Frames</h2>
+{% for scene, cells in scene_groups %}
+<h2 class="section-title">{% if scene %}{{ scene.name }} <span class="muted">frames {{ scene.frame_start }}–{{ scene.frame_end }}, {{ scene.frames_done }} of {{ scene.frames_total }} done</span>{% else %}Frames{% endif %}</h2>
 <ol class="frame-strip" style="--aspect: {{ aspect }}">
   {% for cell in cells %}
   <li class="frame f-{{ cell.state }}">
@@ -91,6 +100,7 @@
   </li>
   {% endfor %}
 </ol>
+{% endfor %}
 
 {% endif %}
 
@@ -102,7 +112,7 @@
   <tbody>
   {% for t in tasks %}
     <tr class="state-{{ t.status.value }}">
-      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif t.kind.value == "encode" %}Make video{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}</td>
+      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif t.kind.value == "encode" %}Make video{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}{% if t.scene and job.scenes | length > 1 %} <span class="muted">{{ t.scene }}</span>{% endif %}</td>
       <td>
         <span class="dot f-{{ t.status.value }}" aria-hidden="true"></span>
         {%- if t.status.value == "running" %} Rendering{% if t.progress %} {{ (t.progress * 100) | round | int }}%{% endif %}

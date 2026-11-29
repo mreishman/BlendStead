@@ -146,7 +146,41 @@ Set `BLENDFARM_PUBLIC_URL` on the coordinator if the links in notifications shou
 
 ## Video
 
-Tick "Also make an MP4" on the render form, or pass `--video` to the CLI or `make_video` to the API or MCP. After the last frame, a worker turns the frames into an H.264 MP4 with Blender's own sequencer, at the scene's frame rate. The frames must be PNG, JPEG or TIFF: EXR frames are linear light and would need colour management first.
+Tick "Also make an MP4" on the render form, or pass `--video` to the CLI or `make_video` to the API or MCP. After the last frame, a worker turns the frames into an H.264 MP4 with Blender's own sequencer, at the scene's frame rate. A job with several scenes gets one video per scene. The frames must be PNG, JPEG, TIFF or WebP: EXR frames are linear light and would need colour management first.
+
+## Several scenes in one job
+
+A .blend can hold several scenes (shots, camera angles, lighting setups), and one job can render any number of them:
+- **Picking scenes:**
+  - **Dashboard:** tick the scenes on the render form.
+  - **CLI:** `--scene Day --scene Night`, or `--all-scenes`.
+  - **MCP:** `scenes=[...]` or `all_scenes=true`.
+  - **Add-on:** **Scenes: All scenes** or **Chosen scenes**.
+- **Frame ranges:** each scene renders its own frame range, engine and resolution, unless you give one frame range for every scene.
+- **Where frames go:** downloads keep each scene's frames in a folder named after it (`Day/frame_0001.png`, `Night/frame_0010.png`). A job with one scene keeps plain file names.
+- **Limits:** a scene needs a camera. A tiled still renders one scene.
+
+Files checked before this feature only know their active scene: press **Check again** on the project page to list the others.
+
+## Image formats
+
+Frames are **PNG** unless you choose otherwise. The other formats are JPEG, TIFF, WebP, OpenEXR, OpenEXR multilayer (every render pass), or **Scene's format**, which keeps each scene's own Output Properties. Each format has its own settings:
+- **Colour depth:** 8 or 16-bit for PNG and TIFF; half (16) or full (32) float for EXR.
+- **Colour:** BW, RGB or RGBA.
+- **Quality:** JPEG and WebP.
+- **Compression:** PNG.
+- **Codec:** EXR (ZIP, PIZ, DWAA and others).
+
+The dashboard shows only the settings that apply to the chosen format; the CLI has `--format`, `--depth`, `--color`, `--quality`, `--compression` and `--exr-codec`. A scene that saves a video is rendered as PNG frames instead.
+
+## Copy frames to a NAS
+
+The coordinator can also copy every finished frame (and video) to a folder it can write to, such as a NAS share (`\\nas\renders` on Windows, or a mounted `/mnt/nas/renders`):
+1. **Set the folder:** on the dashboard's **Storage** page, or with `BLENDFARM_COPY_DIR` at start-up. The coordinator checks it can write there before saving.
+2. **Choose which jobs copy:** "Copy every new job" turns copying on by default. Each job can still opt in or out: the render form's checkbox, `--copy/--no-copy`, `copy_frames`, or the add-on's **Copy Frames** option.
+3. **Where copies go:** each job copies into its own folder, `<job name> (<id>)`. Choose another with **Folder inside it**, `--copy-to` or `copy_subfolder`. Several scenes get a folder each inside it.
+
+Copies run in the background as frames finish, so a slow NAS never holds up rendering. If a copy fails (the NAS is offline, the disk is full), the job page shows why. **Copy again** retries every file, and it can also copy a job that was not set to copy. Storage cleanup never touches the copies.
 
 ## Blender add-on
 

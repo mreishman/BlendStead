@@ -53,6 +53,33 @@ def uses_compositor(scene):
     return bool(getattr(scene, "use_nodes", False) and tree and len(tree.nodes) > 0)
 
 
+def output_format(scene):
+    s = scene.render.image_settings
+    if getattr(s, "media_type", "") == "MULTI_LAYER_IMAGE":
+        return "OPEN_EXR_MULTILAYER"
+    return s.file_format
+
+
+def details(scene):
+    r = scene.render
+    return {
+        "name": scene.name,
+        "engine": r.engine,
+        "frame_start": scene.frame_start,
+        "frame_end": scene.frame_end,
+        "frame_step": scene.frame_step,
+        "frame_current": scene.frame_current,
+        "fps": r.fps / r.fps_base,
+        "resolution_x": r.resolution_x,
+        "resolution_y": r.resolution_y,
+        "resolution_percentage": r.resolution_percentage,
+        "samples": samples(scene),
+        "output_format": output_format(scene),
+        "camera": scene.camera.name if scene.camera else None,
+        "uses_compositor": uses_compositor(scene),
+    }
+
+
 scene = bpy.context.scene
 render = scene.render
 missing, absolute = file_problems()
@@ -69,13 +96,14 @@ result = {
     "resolution_y": render.resolution_y,
     "resolution_percentage": render.resolution_percentage,
     "samples": samples(scene),
-    "output_format": render.image_settings.file_format,
+    "output_format": output_format(scene),
     "camera": scene.camera.name if scene.camera else None,
     "view_layers": [vl.name for vl in scene.view_layers if vl.use],
     "missing_files": missing,
     "absolute_paths": absolute,
     "frame_current": scene.frame_current,
     "uses_compositor": uses_compositor(scene),
+    "scene_details": [details(s) for s in bpy.data.scenes],
 }
 with open(arg("--out"), "w", encoding="utf-8") as f:
     json.dump(result, f, indent=2)

@@ -58,6 +58,31 @@ def setup_cycles_device(scene, allow_gpu=True):
     return None, []
 
 
+IMAGE_FORMATS = ("PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "BMP", "TARGA",
+                 "TARGA_RAW", "JPEG2000", "CINEON", "DPX", "HDR", "IRIS")
+
+
+def keep_scene_format(image_settings):
+    """For "Scene's format": keep the file's own image settings, unless it saves a video."""
+    media = getattr(image_settings, "media_type", "IMAGE")
+    if media not in ("IMAGE", "MULTI_LAYER_IMAGE") or image_settings.file_format not in IMAGE_FORMATS:
+        print(f"BLENDFARM scene saves {image_settings.file_format}, not an image sequence; using PNG")
+        set_output_format(image_settings, "PNG")
+
+
+def apply_image_options(image_settings, options):
+    """Colour depth, colour mode, quality, compression, EXR codec: each only where the format has it."""
+    for key, attr in (("color_depth", "color_depth"), ("color_mode", "color_mode"), ("quality", "quality"),
+                      ("compression", "compression"), ("exr_codec", "exr_codec")):
+        value = (options or {}).get(key)
+        if value is None:
+            continue
+        try:
+            setattr(image_settings, attr, value)
+        except (TypeError, ValueError, AttributeError) as exc:
+            print(f"BLENDFARM warning: {key}={value} does not apply to {image_settings.file_format}: {exc}")
+
+
 def set_output_format(image_settings, fmt):
     """Set the file format the same way on Blender 4.x and 5.x.
 

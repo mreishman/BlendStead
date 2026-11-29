@@ -303,21 +303,30 @@ def rechunk(session: Session, job: Job, now: float, target_task_s: float) -> boo
     ).all()
     if not untouched:
         return False
-    frames = sorted(f for t in untouched for f in json.loads(t.frames_json))
-    template = untouched[0]
-    next_index = max(t.index for t in session.exec(select(Task).where(Task.job_id == job.id))) + 1
-    encode = session.exec(select(Task).where(Task.job_id == job.id, Task.kind == TaskKind.ENCODE.value)).first()
+    # One group per scene: tasks of a scene share their settings.
+    groups: dict[str, list[Task]] = {}
     for t in untouched:
-        session.delete(t)
-    for i, part in enumerate(chunk_frames(frames, size)):
-        session.add(new_task(
-            kind=TaskKind.RENDER, project_id=job.project_id, job_id=job.id, index=next_index + i,
-            frames=part, blender_version=template.blender_version,
-            settings=RenderSettings.model_validate_json(template.settings_json),
-            max_attempts=template.max_attempts, engine=template.engine, now=now,
-        ))
-    if encode is not None:  # keep the encode task last
-        encode.index = next_index + len(frames)
+        groups.setdefault(t.settings_json, []).append(t)
+    index = max(t.index for t in session.exec(select(Task).where(Task.job_id == job.id))) + 1
+    encodes = session.exec(
+        select(Task).where(Task.job_id == job.id, Task.kind == TaskKind.ENCODE.value).order_by(Task.index)
+    ).all()
+    for tasks in groups.values():
+        frames = sorted(f for t in tasks for f in json.loads(t.frames_json))
+        template = tasks[0]
+        for t in tasks:
+            session.delete(t)
+        for part in chunk_frames(frames, size):
+            session.add(new_task(
+                kind=TaskKind.RENDER, project_id=job.project_id, job_id=job.id, index=index,
+                frames=part, blender_version=template.blender_version,
+                settings=RenderSettings.model_validate_json(template.settings_json),
+                max_attempts=template.max_attempts, engine=template.engine, now=now,
+            ))
+            index += 1
+    for encode in encodes:  # keep encode tasks last
+        encode.index = index
+        index += 1
         session.add(encode)
     log.info("job %s: %.1f s/frame, chunks %d -> %d frames", job.id[:8], per_frame, job.chunk_size, size)
     job.chunk_size = size
@@ -342,12 +351,19 @@ def prefetch_versions(session: Session, caps: WorkerCapabilities, manifest: Blen
     )
 
 
-def frames_present(session: Session, job_id: str, frames: list[int]) -> set[int]:
+def task_scene(task: Task) -> str | None:
+    return RenderSettings.model_validate_json(task.settings_json).scene
+
+
+def frames_present(session: Session, job_id: str, frames: list[int], scene: str | None = None) -> set[int]:
+    """Frames of this job (and scene) already on the coordinator."""
     if not frames:
         return set()
+    same_scene = Output.scene == scene if scene is not None else Output.scene.is_(None)  # type: ignore[union-attr]
     rows = session.exec(
         select(Output.frame).where(
-            Output.job_id == job_id, Output.kind == "frame", Output.frame.in_(frames)  # type: ignore[union-attr]
+            Output.job_id == job_id, Output.kind == "frame", same_scene,
+            Output.frame.in_(frames),  # type: ignore[union-attr]
         )
     ).all()
     return {f for f in rows if f is not None}

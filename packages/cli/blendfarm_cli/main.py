@@ -61,6 +61,8 @@ def describe(job: JobInfo) -> str:
         amount = f"{job.tiles_done}/{job.tile_rows * job.tile_cols} tiles" + (", stitched" if job.frames_done else "")
     else:
         amount = f"{job.frames_done}/{job.frames_total} frames"
+        if len(job.scenes) > 1:
+            amount += f", {len(job.scenes)} scenes"
     extra = f"  ({job.error})" if job.error else ""
     return f"{job.id[:8]}  {job.status.value:<9} {amount:<22} {job.name}{extra}"
 
@@ -100,7 +102,19 @@ def submit(
     engine: Annotated[str | None, typer.Option(help="CYCLES, EEVEE or WORKBENCH; default: the scene's.")] = None,
     samples: Annotated[int | None, typer.Option()] = None,
     resolution: Annotated[int | None, typer.Option(help="Resolution percentage.")] = None,
-    format: Annotated[str, typer.Option(help="PNG, OPEN_EXR, OPEN_EXR_MULTILAYER, JPEG, TIFF.")] = "PNG",
+    format: Annotated[str, typer.Option(
+        help="PNG (default), JPEG, TIFF, WEBP, OPEN_EXR, OPEN_EXR_MULTILAYER, or SCENE for each scene's own setting.")] = "PNG",
+    depth: Annotated[str | None, typer.Option(help="Colour depth: 8 or 16 (PNG, TIFF); 16 or 32 (EXR).")] = None,
+    color: Annotated[str | None, typer.Option(help="BW, RGB or RGBA.")] = None,
+    quality: Annotated[int | None, typer.Option(help="JPEG or WebP quality, 0-100.")] = None,
+    compression: Annotated[int | None, typer.Option(help="PNG compression, 0-100.")] = None,
+    exr_codec: Annotated[str | None, typer.Option(help="ZIP, PIZ, DWAA, DWAB, ZIPS, RLE, PXR24, B44, B44A or NONE.")] = None,
+    scene: Annotated[list[str] | None, typer.Option(
+        help="Scene to render; repeat for several (each with its own frame range unless --frames).")] = None,
+    all_scenes: Annotated[bool, typer.Option("--all-scenes", help="Render every scene in the file.")] = False,
+    copy: Annotated[bool | None, typer.Option(
+        "--copy/--no-copy", help="Copy finished frames to the farm's copy folder (default: the farm's setting).")] = None,
+    copy_to: Annotated[str | None, typer.Option(help="Folder inside the copy folder (default: the job name).")] = None,
     video: Annotated[bool, typer.Option(help="Also make an MP4 from the frames.")] = False,
     name: Annotated[str | None, typer.Option()] = None,
     main_blend: Annotated[str | None, typer.Option(help="For zips with several .blend files.")] = None,
@@ -126,15 +140,23 @@ def submit(
     start = end = None
     if frames:
         start, end = parse_frame_range(frames)
+    image = {k: v for k, v in dict(color_depth=depth, color_mode=color and color.upper(), quality=quality,
+                                    compression=compression, exr_codec=exr_codec and exr_codec.upper()).items()
+             if v is not None}
     try:
         job = client.submit_job(JobCreate(
             project_id=project.id, name=name, frame_start=start, frame_end=end, frame_step=step,
             chunk_size=chunk, tiles=tiles, frame=frame, engine=engine, samples=samples,
-            resolution_pct=resolution, output_format=format, make_video=video, priority=priority,
-            allow_scripts=allow_scripts,
+            resolution_pct=resolution, output_format=format.upper(), image=image or None, make_video=video,
+            priority=priority, allow_scripts=allow_scripts, scenes=scene or None, all_scenes=all_scenes,
+            copy_frames=copy, copy_subfolder=copy_to,
         ))
     except FarmAPIError as exc:
         fail(f"Could not start the render: {exc.detail}")
+    except ValueError as exc:  # pydantic: a value the farm does not accept
+        fail(f"Could not start the render: {exc}")
+    if job.copy_dir:
+        typer.echo(f"Finished frames are copied to {job.copy_dir}")
     typer.echo(f"Started {describe(job)}")
     if wait_done or download:
         job = wait(client, job.id, timeout)
@@ -186,14 +208,21 @@ def download(
     out: Annotated[Path, typer.Option("-o", "--out", help="Zip file (frames) or .mp4 (video).")] = Path("frames.zip"),
     video: Annotated[bool, typer.Option(help="Download the job's MP4 instead of the frames.")] = False,
 ) -> None:
-    """Download a job's frames as a zip, or its video."""
+    """Download a job's frames as a zip, or its video (one per scene: <name>_<scene>.mp4)."""
     client = farm()
     job_id = resolve_job(client, job)
     if video:
         info = client.get_job(job_id)
-        if not info.video_output_id:
+        if not info.video_output_ids:
             fail("this job has no video")
-        client.download_output(job_id, info.video_output_id, out)
+        if len(info.video_output_ids) > 1:
+            by_id = {o.id: o for o in client.list_outputs(job_id)}
+            for vid in info.video_output_ids:
+                target = out.with_name(f"{out.stem}_{by_id[vid].scene or vid[:6]}{out.suffix}")
+                client.download_output(job_id, vid, target)
+                typer.echo(f"Saved {target}")
+            return
+        client.download_output(job_id, info.video_output_ids[0], out)
     else:
         client.download_job_zip(job_id, out)
     typer.echo(f"Saved {out}")

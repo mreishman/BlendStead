@@ -10,7 +10,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
-from bf_common import arg, set_engine, set_output_format, setup_cycles_device  # noqa: E402
+from bf_common import (  # noqa: E402
+    apply_image_options,
+    arg,
+    keep_scene_format,
+    set_engine,
+    set_output_format,
+    setup_cycles_device,
+)
 
 
 def main():
@@ -47,7 +54,12 @@ def main():
             scene.cycles.use_animated_seed = False  # same noise pattern in every tile
         print(f"BLENDFARM tile r{tile['row']} c{tile['col']} pixels {x0},{y0}-{x1},{y1} of {width}x{height}")
 
-    set_output_format(render.image_settings, settings.get("output_format") or "PNG")
+    fmt = settings.get("output_format") or "PNG"
+    if fmt == "SCENE":
+        keep_scene_format(render.image_settings)
+    else:
+        set_output_format(render.image_settings, fmt)
+    apply_image_options(render.image_settings, settings.get("image"))
     render.use_file_extension = True
     render.use_overwrite = True
     render.use_placeholder = False
@@ -56,7 +68,7 @@ def main():
     if render.engine == "CYCLES":
         backend, gpus = setup_cycles_device(scene)
         device = f"{backend} ({', '.join(gpus)})" if backend else "CPU"
-    print(f"BLENDFARM engine={render.engine} device={device} "
+    print(f"BLENDFARM scene={scene.name!r} engine={render.engine} device={device} "
           f"format={render.image_settings.file_format} "
           f"resolution={render.resolution_x}x{render.resolution_y}@{render.resolution_percentage}%")
 

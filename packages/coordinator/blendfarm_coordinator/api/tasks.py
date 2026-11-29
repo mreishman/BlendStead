@@ -26,10 +26,10 @@ from blendfarm_core.schemas import (
 
 from ..auth import require_token
 from ..db import get_session
-from ..models import Output, Project, Task
+from ..models import Job, Output, Project, Task
 from ..thumbs import make_thumbnail
-from ..scheduler import complete_task, fail_task, frames_present
-from ..views import output_info, task_info
+from ..scheduler import complete_task, fail_task, frames_present, task_scene
+from ..views import job_scenes, output_info, task_info
 from .deps import get_or_404, now, settings
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"], dependencies=[Depends(require_token)])
@@ -80,7 +80,10 @@ async def upload_output(
     frame = None if (is_tile or is_video) else (int(m.group(1)) if m else None)
     out_kind = "tile" if is_tile else "video" if is_video else "frame"
 
-    rel = f"{task.job_id}/frames/{filename}"
+    scene = task_scene(task)
+    job = session.get(Job, task.job_id)
+    folder = next((s.folder for s in job_scenes(job) if s.name == scene), None) if job else None
+    rel = f"{task.job_id}/frames/{folder}/{filename}" if folder else f"{task.job_id}/frames/{filename}"
     dest = settings(request).results_dir / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f".{filename}.{uuid.uuid4().hex}.tmp")
@@ -93,25 +96,28 @@ async def upload_output(
     finally:
         await run_in_threadpool(f.close)
     tmp.replace(dest)
-    thumb_rel = f"{task.job_id}/thumbs/{filename}.jpg"
+    thumb_rel = f"{task.job_id}/thumbs/{folder}/{filename}.jpg" if folder else f"{task.job_id}/thumbs/{filename}.jpg"
     has_thumb = await run_in_threadpool(make_thumbnail, dest, settings(request).results_dir / thumb_rel)
 
     # Re-uploading a frame (e.g. after a retry) replaces the earlier record.
     out = session.exec(
-        select(Output).where(Output.job_id == task.job_id, Output.filename == filename)
+        select(Output).where(Output.job_id == task.job_id, Output.path == rel)
     ).first()
     if out is None:
         out = Output(
             id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
-            filename=filename, path=rel, size=size, kind=out_kind,
+            filename=filename, path=rel, size=size, kind=out_kind, scene=scene,
             created_at=now(request),
         )
     else:
         out.task_id, out.size, out.created_at = task.id, size, now(request)
     out.thumb_path = thumb_rel if has_thumb else None
+    out.copied_at = None
     session.add(out)
     session.commit()
     session.refresh(out)
+    if job and job.copy_dir and out_kind in ("frame", "video"):
+        request.app.state.copier.submit(out.id)
     return output_info(out)
 
 
@@ -151,7 +157,7 @@ def complete(
             complete_task(session, task, t, log_tail, settings(request).target_task_s)
     else:
         frames = json.loads(task.frames_json)
-        missing = sorted(set(frames) - frames_present(session, task.job_id or "", frames))
+        missing = sorted(set(frames) - frames_present(session, task.job_id or "", frames, task_scene(task)))
         if missing:
             fail_task(session, task, f"finished without frames {missing[:20]}", t, log_tail)
         else:

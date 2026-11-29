@@ -150,6 +150,27 @@ class ProjectStatus(StrEnum):
     INVALID = "invalid"
 
 
+class SceneDetails(BaseModel):
+    """One scene in the file, as the inspector saw it."""
+
+    model_config = {"extra": "allow"}
+
+    name: str
+    engine: str
+    frame_start: int
+    frame_end: int
+    frame_step: int = 1
+    frame_current: int | None = None
+    fps: float = 24.0
+    resolution_x: int
+    resolution_y: int
+    resolution_percentage: int = 100
+    samples: int | None = None
+    output_format: str = "PNG"
+    camera: str | None = None
+    uses_compositor: bool = False
+
+
 class Inspection(BaseModel):
     """What inspect_scene.py reports about the main .blend (extra keys are kept)."""
 
@@ -174,6 +195,11 @@ class Inspection(BaseModel):
     absolute_paths: list[str] = Field(default_factory=list)
     frame_current: int | None = None
     uses_compositor: bool = False
+    # Every scene (files inspected before this was added have none: only ``scene`` can render).
+    scene_details: list[SceneDetails] = Field(default_factory=list)
+
+    def details(self, name: str) -> SceneDetails | None:
+        return next((s for s in self.scene_details if s.name == name), None)
 
 
 class ProjectInfo(BaseModel):
@@ -194,7 +220,44 @@ class ProjectInfo(BaseModel):
 # --------------------------------------------------------------------------- jobs and tasks
 
 Engine = Literal["CYCLES", "EEVEE", "WORKBENCH"]
-OutputFormat = Literal["PNG", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "JPEG", "TIFF"]
+OutputFormat = Literal["PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "SCENE"]
+# Formats an MP4 can be made from (display-ready, not linear light).
+VIDEO_SOURCE_FORMATS = ("PNG", "JPEG", "TIFF", "WEBP")
+EXR_CODECS = ("ZIP", "PIZ", "DWAA", "DWAB", "ZIPS", "RLE", "PXR24", "B44", "B44A", "NONE")
+
+
+class ImageOptions(BaseModel):
+    """Details of the chosen file format; anything left out keeps Blender's default."""
+
+    color_depth: Literal["8", "16", "32"] | None = None  # PNG/TIFF: 8 or 16; EXR: 16 (half) or 32 (float)
+    color_mode: Literal["BW", "RGB", "RGBA"] | None = None
+    quality: int | None = Field(default=None, ge=0, le=100)  # JPEG and WebP
+    compression: int | None = Field(default=None, ge=0, le=100)  # PNG
+    exr_codec: Literal["ZIP", "PIZ", "DWAA", "DWAB", "ZIPS", "RLE", "PXR24", "B44", "B44A", "NONE"] | None = None
+
+    def problems(self, fmt: str) -> list[str]:
+        out = []
+        depths = {"PNG": ("8", "16"), "TIFF": ("8", "16"), "OPEN_EXR": ("16", "32"),
+                  "OPEN_EXR_MULTILAYER": ("16", "32"), "JPEG": ("8",), "WEBP": ("8",)}
+        if self.color_depth and fmt in depths and self.color_depth not in depths[fmt]:
+            out.append(f"{fmt} takes colour depth {' or '.join(depths[fmt])}, not {self.color_depth}")
+        if self.quality is not None and fmt not in ("JPEG", "WEBP", "SCENE"):
+            out.append("quality applies to JPEG and WebP only")
+        if self.compression is not None and fmt not in ("PNG", "SCENE"):
+            out.append("compression applies to PNG only")
+        if self.exr_codec and not fmt.startswith("OPEN_EXR") and fmt != "SCENE":
+            out.append("an EXR codec applies to OpenEXR only")
+        if self.color_mode == "RGBA" and fmt == "JPEG":
+            out.append("JPEG has no alpha channel")
+        return out
+
+
+def scene_folder(name: str) -> str:
+    """A safe folder name for a scene's frames."""
+    import re
+
+    cleaned = re.sub(r"[^A-Za-z0-9._ -]+", "_", name).strip(" ._") or "scene"
+    return cleaned[:80]
 
 
 class JobCreate(BaseModel):
@@ -211,7 +274,16 @@ class JobCreate(BaseModel):
     tile_margin_px: int = Field(default=32, ge=0, le=512)
     # Also make an MP4 from the frames once they are all rendered (PNG/JPEG/TIFF frames).
     make_video: bool = False
-    output_format: OutputFormat = "PNG"
+    output_format: OutputFormat = "PNG"  # SCENE: as set in each scene's Output Properties
+    image: ImageOptions | None = None
+    # Scenes to render, each with its own frame range (unless frame_start/frame_end are
+    # given). Leave out for the scene that was active when the file was saved.
+    scenes: list[str] | None = Field(default=None, min_length=1, max_length=64)
+    all_scenes: bool = False
+    # Also copy finished frames (and the video) to the farm's copy folder, e.g. a NAS.
+    # None: the farm's default. copy_subfolder: folder inside it (default: the job name).
+    copy_frames: bool | None = None
+    copy_subfolder: str | None = Field(default=None, max_length=200)
     engine: Engine | None = None  # default: the scene's engine
     samples: int | None = Field(default=None, ge=1)
     resolution_pct: int | None = Field(default=None, ge=1, le=1000)
@@ -237,6 +309,7 @@ class JobAction(StrEnum):
     RETRY_FAILED = "retry-failed"
     KEEP = "keep"  # never removed by automatic cleanup
     UNKEEP = "unkeep"
+    COPY_AGAIN = "copy-again"  # copy every finished file to the copy folder again
 
 
 class TaskStatus(StrEnum):
@@ -257,6 +330,8 @@ class TaskKind(StrEnum):
 class RenderSettings(BaseModel):
     engine: Engine | None = None
     output_format: OutputFormat = "PNG"
+    image: ImageOptions | None = None
+    scene: str | None = None  # render this scene instead of the file's active one
     samples: int | None = None
     resolution_pct: int | None = None
     allow_scripts: bool = False
@@ -289,15 +364,33 @@ class JobInfo(BaseModel):
     progress: float
     error: str | None = None
     keep: bool = False  # exempt from automatic cleanup
+    scenes: list[JobScene] = Field(default_factory=list)  # empty: the file's active scene
+    copy_dir: str | None = None  # where finished files are copied
+    files_copied: int = 0
+    copy_error: str | None = None
+    video_output_ids: list[str] = Field(default_factory=list)  # one per scene
     created_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+
+class JobScene(BaseModel):
+    name: str
+    folder: str | None = None  # sub-folder of the results when the job has several scenes
+    frame_start: int
+    frame_end: int
+    frame_step: int = 1
+    engine: Engine | None = None
+    fps: float = 24.0
+    frames_total: int = 0
+    frames_done: int = 0
 
 
 class TaskInfo(BaseModel):
     id: str
     kind: TaskKind
     job_id: str | None
+    scene: str | None = None
     project_id: str
     index: int
     frames: list[int]
@@ -347,6 +440,7 @@ class TaskPayload(BaseModel):
     frame: int | None = None
     frames: list[OutputRef] = Field(default_factory=list)  # encode task: frames in order
     fps: float | None = None  # encode task
+    folder: str | None = None  # scene folder of this task's outputs, for several scenes
 
 
 class TaskAssignment(BaseModel):
@@ -381,6 +475,8 @@ class OutputInfo(BaseModel):
     filename: str
     size: int
     kind: Literal["frame", "tile", "video"] = "frame"
+    scene: str | None = None
+    path: str = ""  # where it goes in a download: "<scene folder>/<filename>" for several scenes
     has_thumb: bool = False
     created_at: datetime
 
@@ -504,3 +600,13 @@ class StorageInfo(BaseModel):
     usage: StorageUsage
     farm_bytes: int
     last_cleanup: CleanupReport | None = None
+
+
+# --------------------------------------------------------------------------- copying finished frames
+
+
+class CopySettings(BaseModel):
+    """Copy finished frames to a folder the coordinator can write, such as a NAS share."""
+
+    folder: str | None = Field(default=None, max_length=1000)  # a NAS share or mounted folder
+    by_default: bool = False  # copy every job unless it says otherwise

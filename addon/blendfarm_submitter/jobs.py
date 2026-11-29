@@ -51,6 +51,7 @@ class State:
         self.farm_status: str = ""  # "3 of 4 workers online" or an error
         self.version = 0  # bumped on every change so the UI knows to redraw
         self.drawn_at = 0.0  # when the panel was last drawn; jobs are polled only while it is visible
+        self.copy: dict | None = None  # the farm's copy folder settings, once fetched
 
     def changed(self) -> None:
         self.version += 1
@@ -223,6 +224,10 @@ def check_farm(settings: FarmSettings) -> None:
             workers = farm.workers()
             online = sum(w.get("status") not in ("offline", "disabled") for w in workers)
             STATE.farm_status = f"Connected: {online} of {len(workers)} workers online"
+            try:
+                STATE.copy = farm.copy_settings()
+            except FarmError:
+                STATE.copy = {}
         except FarmError as exc:
             STATE.farm_status = f"Not connected: {exc}"
         STATE.changed()
@@ -265,12 +270,16 @@ def _download(activity: Activity, settings: FarmSettings, job_id: str, dest: str
         _stage(activity, "Unpacking results")
         names = packing.safe_extract(tmp, dest)
         job = farm.job(job_id)
-        if video := job.get("video_output_id"):
-            _stage(activity, "Downloading the video", 0.0)
-            name = "".join(c if c.isalnum() or c in "._-" else "_" for c in job.get("name", "video")).strip("_")
-            farm.download_output(job_id, video, os.path.join(dest, (name or "video") + ".mp4"),
-                                 lambda f: _stage(activity, "Downloading the video", f))
-            names.append("video")
+        videos = [o for o in farm.outputs(job_id) if o.get("kind") == "video"] if job.get("video_output_ids") else []
+        base = "".join(c if c.isalnum() or c in "._-" else "_" for c in job.get("name", "video")).strip("_") or "video"
+        for i, video in enumerate(videos):
+            label = "Downloading the video" + (f" ({i + 1} of {len(videos)})" if len(videos) > 1 else "")
+            _stage(activity, label, 0.0)
+            # Several scenes: each video goes into its scene's folder, next to its frames.
+            target = os.path.join(dest, *video.get("path", "").split("/")[:-1], base + ".mp4")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            farm.download_output(job_id, video["id"], target, lambda f, label=label: _stage(activity, label, f))
+            names.append(os.path.relpath(target, dest))
         _stage(activity, f"Saved {len(names)} file(s)", 1.0)
     finally:
         for path in (tmp, tmp + ".part"):
