@@ -260,3 +260,7 @@ Antivirus "HTTPS scanning" (Avast, for example) re-signs encrypted connections, 
 ```powershell
 uv run pytest
 ```
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE). The Blender add-on uses the same licence, which Blender requires for extensions.
