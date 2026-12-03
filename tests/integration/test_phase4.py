@@ -8,11 +8,11 @@ import httpx
 import pytest
 from PIL import Image
 
-from blendfarm_coordinator.app import create_app
-from blendfarm_coordinator.blender_cache import BlenderCache
-from blendfarm_coordinator.tiles import render_size, split
-from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import (
+from blendstead_coordinator.app import create_app
+from blendstead_coordinator.blender_cache import BlenderCache
+from blendstead_coordinator.tiles import render_size, split
+from blendstead_core.client import FarmAPIError, FarmClient
+from blendstead_core.schemas import (
     BlenderBuild,
     JobCreate,
     JobStatus,
@@ -20,8 +20,8 @@ from blendfarm_core.schemas import (
     TaskComplete,
     WorkerCapabilities,
 )
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import PRIMARY, TOKEN, FakeWeb, capabilities, fake_blend
 
 

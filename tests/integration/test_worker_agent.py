@@ -3,10 +3,10 @@
 import httpx
 import pytest
 
-from blendfarm_core.client import FarmClient
-from blendfarm_core.schemas import WorkerCapabilities, WorkerCommand
-from blendfarm_worker.agent import AuthError, WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_core.client import FarmClient
+from blendstead_core.schemas import WorkerCapabilities, WorkerCommand
+from blendstead_worker.agent import AuthError, WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities
 
 
@@ -39,7 +39,7 @@ def test_agent_registers_and_persists_id(config, http):
 
 def test_agent_reports_installed_blender_versions(config, http):
     (config.blender_dir / "4.5.3").mkdir(parents=True)
-    (config.blender_dir / "4.5.3" / ".blendfarm-ok").write_text("blender.exe")
+    (config.blender_dir / "4.5.3" / ".blendstead-ok").write_text("blender.exe")
     (config.blender_dir / "5.0.1.tmp").mkdir()
     (config.blender_dir / "5.1.0").mkdir()  # no marker: unfinished install
     agent = make_agent(config, http)

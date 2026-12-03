@@ -12,15 +12,15 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from blendfarm_cli import main as cli
-from blendfarm_coordinator.app import create_app
-from blendfarm_coordinator.models import Webhook
-from blendfarm_coordinator.notify import Notice, Notifier, build_request
-from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import JobCreate, JobStatus, ProbeResult, WorkerCapabilities
-from blendfarm_mcp.server import create_server
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_cli import main as cli
+from blendstead_coordinator.app import create_app
+from blendstead_coordinator.models import Webhook
+from blendstead_coordinator.notify import Notice, Notifier, build_request
+from blendstead_core.client import FarmAPIError, FarmClient
+from blendstead_core.schemas import JobCreate, JobStatus, ProbeResult, WorkerCapabilities
+from blendstead_mcp.server import create_server
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import PRIMARY, TOKEN, capabilities, fake_blend
 
 
@@ -121,7 +121,7 @@ def notice():
 def test_json_webhook_is_signed():
     headers, body = build_request(hook("json", secret="s3cret"), notice())
     expected = hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
-    assert headers["X-BlendFarm-Signature"] == f"sha256={expected}"
+    assert headers["X-BlendStead-Signature"] == f"sha256={expected}"
     data = json.loads(body)
     assert (data["event"], data["title"], data["url"]) == ("job.done", "Shot finished", "http://farm.test:8420/jobs/abc")
 
@@ -133,7 +133,7 @@ def test_ntfy_discord_slack_formats():
     _, body = build_request(hook("discord"), notice())
     assert "**Shot finished**" in json.loads(body)["content"]
     _, body = build_request(hook("slack"), notice())
-    assert "<http://farm.test:8420/jobs/abc|Open in BlendFarm>" in json.loads(body)["text"]
+    assert "<http://farm.test:8420/jobs/abc|Open in BlendStead>" in json.loads(body)["text"]
 
 
 def test_delivery_retries_server_errors(app):
@@ -152,7 +152,7 @@ def test_webhook_api_and_test_send(client, inbox):
         client._request("POST", "/api/webhooks", json={"name": "x", "url": "https://a.test", "events": ["job.exploded"]})
     tested = client._request("POST", f"/api/webhooks/{created['id']}/test")
     assert tested["last_status"] == "200"
-    assert inbox.requests[-1].headers["Title"] == "BlendFarm test notification"
+    assert inbox.requests[-1].headers["Title"] == "BlendStead test notification"
     client._request("PATCH", f"/api/webhooks/{created['id']}", json={"enabled": False})
     assert client._request("GET", "/api/webhooks")[0]["enabled"] is False
     client._request("DELETE", f"/api/webhooks/{created['id']}")
@@ -161,7 +161,7 @@ def test_webhook_api_and_test_send(client, inbox):
 
 def test_job_done_reaches_subscribed_webhooks(app, client, make_agent, tmp_path, monkeypatch, inbox):
     client._request("POST", "/api/webhooks", json={
-        "name": "ci", "url": "https://hooks.example/blendfarm", "kind": "json", "secret": "k",
+        "name": "ci", "url": "https://hooks.example/blendstead", "kind": "json", "secret": "k",
         "events": ["job.done", "job.failed"]})
     project = ready_project(client, make_agent, tmp_path, monkeypatch)
     job = client.submit_job(JobCreate(project_id=project.id, chunk_size=2))
@@ -173,7 +173,7 @@ def test_job_done_reaches_subscribed_webhooks(app, client, make_agent, tmp_path,
     assert events[0]["job"]["id"] == job.id and events[0]["url"] == f"http://farm.test:8420/jobs/{job.id}"
     assert "4 frames rendered" in events[0]["message"]
     req = next(r for r in inbox.requests if b'"job.done"' in r.content)
-    assert req.headers["X-BlendFarm-Signature"] == "sha256=" + hmac.new(b"k", req.content, hashlib.sha256).hexdigest()
+    assert req.headers["X-BlendStead-Signature"] == "sha256=" + hmac.new(b"k", req.content, hashlib.sha256).hexdigest()
     assert not any(json.loads(b)["event"] == "job.started" for b in inbox.bodies())  # not subscribed
     assert any(n.event == "job.started" for n in app.state.notifier.sent)  # but announced
 
@@ -318,7 +318,7 @@ def test_mcp_agent_renders_previews_and_downloads(client, background_worker, tmp
     assert [p.rsplit("\\", 1)[-1].rsplit("/", 1)[-1] for p in saved["files"]] == ["frame_0001.png"]
     assert info["tasks"] == {"done": 5}
     assert "mcp-worker" in workers.content[0].text or "mcp-worker" in json.dumps(workers.structured_content)
-    assert "BlendFarm render job" in prompt.messages[0].content.text
+    assert "BlendStead render job" in prompt.messages[0].content.text
 
 
 def test_mcp_reports_failures_with_log_tail(client, make_agent, tmp_path, monkeypatch):

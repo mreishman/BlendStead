@@ -1,6 +1,6 @@
 # Blender Local Render Farm — Blueprint
 
-> Working name: **BlendFarm**
+> Working name: **BlendStead**
 > Status: design blueprint, v0.7 (2026-11-28). Phases 1–6 built; scenes, image formats and NAS copy added after.
 
 ## 0. Decisions at a glance
@@ -70,7 +70,7 @@
 
 ## 3. Components
 
-### 3.1 Coordinator (`blendfarm-coordinator`)
+### 3.1 Coordinator (`blendstead-coordinator`)
 - **FastAPI + Uvicorn** for the API, the dashboard and the SSE stream.
 - **SQLite in WAL mode** through SQLModel. Plenty for one user.
 - **File store** on local disk (layout in section 8.3).
@@ -78,15 +78,15 @@
 - **Inspector**: runs a short Blender process in background mode (`blender -b file.blend --python inspect.py`) to read scene settings, frame range, engine, resolution, missing files and add-ons used.
 - **Stitcher**: puts tiles back together (section 7).
 - **Notifier**: sends webhooks and pushes events to the browser.
-- **mDNS advertiser**: announces `_blendfarm._tcp.local` through `zeroconf` so workers find it without configuration.
+- **mDNS advertiser**: announces `_blendstead._tcp.local` through `zeroconf` so workers find it without configuration.
 
-### 3.2 Worker agent (`blendfarm-worker`)
+### 3.2 Worker agent (`blendstead-worker`)
 - One Python process per machine. Optionally one per GPU (`--device CUDA:0`).
 - On start it finds the coordinator (mDNS, or `--coordinator http://host:8420`), registers, and sends its capabilities: OS, CPU architecture, CPU and RAM, GPUs and backends (CUDA, OptiX, HIP, Metal, oneAPI), free disk space, and which Blender versions it has cached.
 - Main loop: `POST /api/workers/{id}/claim` (long-poll, 30 s) → make sure the Blender version is ready → make sure the project is ready (download and extract, cached by hash) → render → upload outputs → report done.
 - Sends a heartbeat every 10 s with progress (current frame, samples done, memory use).
 - Answers commands carried in the heartbeat response: `cancel`, `drain`, `shutdown`, `purge-cache`.
-- Runs as a service: Windows via Task Scheduler, Linux via a systemd user unit (with lingering for boot), macOS via a launchd agent. `blendfarm service install worker|coordinator` writes and registers them (phase 6); the service runs as the installing user, with `BLENDFARM_*` settings in a file only that user can read.
+- Runs as a service: Windows via Task Scheduler, Linux via a systemd user unit (with lingering for boot), macOS via a launchd agent. `blendstead service install worker|coordinator` writes and registers them (phase 6); the service runs as the installing user, with `BLENDSTEAD_*` settings in a file only that user can read.
 
 ### 3.3 Web dashboard
 - Server-rendered **Jinja2** with one small dependency-free script (`static/app.js`) instead of HTMX + Alpine.js. It re-fetches HTML fragments when an SSE event names them, and handles actions and chunked uploads. Nothing has to be downloaded or vendored, which suits an offline LAN. No JS build step, and the coordinator ships as one Python package.
@@ -100,14 +100,14 @@
   - **Settings**: token, webhooks, storage limits, retention.
 - Browser notifications (the Web Notifications API) when a job finishes or fails while the tab is open.
 
-### 3.4 MCP server (`blendfarm-mcp`)
+### 3.4 MCP server (`blendstead-mcp`)
 - Built with the official Python MCP SDK, version 2.x (`mcp.server.mcpserver.MCPServer`; `FastMCP` was the 1.x name).
 - **A thin client of the REST API.** It can run on the user's own PC (stdio, started by Claude Desktop or Claude Code) or next to the coordinator (streamable HTTP).
-- Settings: `BLENDFARM_URL`, `BLENDFARM_TOKEN`.
+- Settings: `BLENDSTEAD_URL`, `BLENDSTEAD_TOKEN`.
 - Tools, resources and prompts are in section 10.
 
-### 3.5 Blender add-on (`blendfarm_submitter`)
-- A panel under Render Properties → "BlendFarm", plus a menu entry under `File → Submit to BlendFarm`.
+### 3.5 Blender add-on (`blendstead_submitter`)
+- A panel under Render Properties → "BlendStead", plus a menu entry under `File → Submit to BlendStead`.
 - Add-on preferences: coordinator URL (with a "discover" button), token.
 - Submit flow:
   1. Save, or warn about unsaved changes.
@@ -116,7 +116,7 @@
   4. Show job progress in the panel by polling every 5 s while it is visible. "Open in dashboard" and "Download results to…" buttons.
 - Packaged as a Blender **extension** (`blender_manifest.toml`) for Blender 4.2 and later.
 - **As built (Phase 6):**
-  - **Where it lives:** `addon/blendfarm_submitter` holds `farm.py` (urllib client and a minimal standard-library mDNS query), `packing.py`, `jobs.py` (background threads; no bpy) and `__init__.py` (UI).
+  - **Where it lives:** `addon/blendstead_submitter` holds `farm.py` (urllib client and a minimal standard-library mDNS query), `packing.py`, `jobs.py` (background threads; no bpy) and `__init__.py` (UI).
   - **Packing:**
     - Pack runs `blender -b --factory-startup` on the saved file: `make_paths_relative`, `pack_libraries`, `pack_all`, then save a copy. Files that stay external are reported as warnings.
     - Zip collects `bpy.utils.blend_paths()`, expanding folders, UDIM and `#` patterns. It refuses files outside the .blend's folder.
@@ -125,10 +125,10 @@
   - **Polling and Blender version:** jobs are polled every 5 s only while the panel is drawn. By default the job asks for the exact Blender release that is submitting.
   - **Online access:** Blender's "Allow Online Access" setting is respected for public addresses only. A coordinator on a private, loopback or `.local` address is always allowed.
 
-### 3.6 CLI (`blendfarm`)
-- `blendfarm submit scene.blend --frames 1-250 --chunk 10`
-- `blendfarm status [job]`, `blendfarm logs <task>`, `blendfarm download <job> -o ./out`, `blendfarm workers`
-- Uses the same client library as the MCP server (`blendfarm.client`).
+### 3.6 CLI (`blendstead`)
+- `blendstead submit scene.blend --frames 1-250 --chunk 10`
+- `blendstead status [job]`, `blendstead logs <task>`, `blendstead download <job> -o ./out`, `blendstead workers`
+- Uses the same client library as the MCP server (`blendstead.client`).
 
 ---
 
@@ -172,14 +172,14 @@ UPLOADING → INSPECTING → READY (waiting for submit) → QUEUED → RUNNING �
   - Files: `blender-{ver}-windows-x64.zip`, `blender-{ver}-windows-arm64.zip`, `blender-{ver}-linux-x64.tar.xz`, `blender-{ver}-macos-arm64.dmg`, `blender-{ver}-macos-x64.dmg`
   - Checksums: `blender-{ver}.sha256` in the same folder.
 - The **coordinator** keeps a version manifest. It scrapes the release directory listing every 24 h and caches the result in SQLite (`blender_versions`: version, os, arch, url, sha256, size). Workers ask the coordinator to resolve a version instead of scraping it themselves, so there is one place to fix if blender.org changes its layout.
-- **Sources and mirrors.** blender.org is tried first, then the official mirrors listed on blender.org (configurable with `BLENDFARM_BLENDER_SOURCES`). Downloads are only allowed from those hosts. This matters in practice: blender.org's Cloudflare bot check can block automated requests outright.
+- **Sources and mirrors.** blender.org is tried first, then the official mirrors listed on blender.org (configurable with `BLENDSTEAD_BLENDER_SOURCES`). Downloads are only allowed from those hosts. This matters in practice: blender.org's Cloudflare bot check can block automated requests outright.
 - **Checksums.** Every file is checked against its published SHA256 before it is extracted or run. A checksum read from blender.org is trusted as is. One read from a mirror must match the same file on a second, independent mirror, so no single mirror operator can substitute a build.
 
 ### 5.3 Download, cache and install on the worker
 - Cache folder:
-  - Windows: `%LOCALAPPDATA%\BlendFarm\blender\{ver}\`
-  - Linux: `~/.local/share/blendfarm/blender/{ver}/`
-  - macOS: `~/Library/Application Support/BlendFarm/blender/{ver}/`
+  - Windows: `%LOCALAPPDATA%\BlendStead\blender\{ver}\`
+  - Linux: `~/.local/share/blendstead/blender/{ver}/`
+  - macOS: `~/Library/Application Support/BlendStead/blender/{ver}/`
 - Steps: resolve → download to `*.part`, resuming with HTTP Range → check SHA256 → extract to `{ver}.tmp/` → test run `blender --version` → atomically rename to `{ver}/` → report to the coordinator.
   - `.zip`: `zipfile`. `.tar.xz`: `tarfile` with the `data` filter.
   - `.dmg` on macOS: `hdiutil attach -nobrowse -readonly -mountpoint <tmp>`, copy `Blender.app` with `ditto`, `hdiutil detach`, then remove the quarantine flag with `xattr -dr com.apple.quarantine`.
@@ -346,7 +346,7 @@ OpenAPI docs are generated automatically at `/docs`, which also helps AI agents 
 ### 8.3 Storage layout (coordinator)
 ```
 data/
-  blendfarm.db
+  blendstead.db
   uploads/{upload_id}/            # chunks being uploaded
   projects/{sha256}/
     original.(blend|zip)
@@ -360,7 +360,7 @@ data/
   tls/cert.pem, key.pem           # --https (phase 6)
 ```
 
-**Retention (phase 6):** a `Cleaner` runs every 10 minutes (and on `POST /api/storage/cleanup`, with `dry_run`). The policy is stored in the `farm_settings` table, with `BLENDFARM_*` env defaults. In order, it removes:
+**Retention (phase 6):** a `Cleaner` runs every 10 minutes (and on `POST /api/storage/cleanup`, with `dry_run`). The policy is stored in the `farm_settings` table, with `BLENDSTEAD_*` env defaults. In order, it removes:
 1. Uploads older than 24 h.
 2. Finished jobs past `retention_days`, and projects no job uses that are past it too.
 3. While results, projects and uploads exceed `max_storage_gb`: the oldest finished jobs, then unused projects.
@@ -408,9 +408,9 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 `delete_job` is left out on purpose. Deleting stays in the dashboard, so an agent cannot remove results.
 
 ### 10.2 Resources
-- `blendfarm://jobs/{id}`: live job state. Clients that support resource subscriptions get update notices from the SSE stream.
-- `blendfarm://workers`: the worker list.
-- `blendfarm://jobs/{id}/log/{task_id}`: task logs.
+- `blendstead://jobs/{id}`: live job state. Clients that support resource subscriptions get update notices from the SSE stream.
+- `blendstead://workers`: the worker list.
+- `blendstead://jobs/{id}/log/{task_id}`: task logs.
 
 ### 10.3 Prompts
 - `diagnose_failed_job(job_id)`: gathers failed task logs, inspection results and worker capabilities so the model can explain the failure and suggest a fix.
@@ -420,15 +420,15 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 ```json
 {
   "mcpServers": {
-    "blendfarm": {
+    "blendstead": {
       "command": "uv",
-      "args": ["--directory", "/path/to/blendfarm", "run", "blendfarm-mcp"],
-      "env": { "BLENDFARM_URL": "http://farm.local:8420", "BLENDFARM_TOKEN": "..." }
+      "args": ["--directory", "/path/to/blendstead", "run", "blendstead-mcp"],
+      "env": { "BLENDSTEAD_URL": "http://farm.local:8420", "BLENDSTEAD_TOKEN": "..." }
     }
   }
 }
 ```
-`blendfarm-mcp --http --port 8421` serves streamable HTTP instead of stdio. As built, `wait_for_job` takes `timeout_s` up to 600 and reports progress notifications. `get_preview` returns text plus an MCP image block, and has structured output turned off because structured content cannot carry an image.
+`blendstead-mcp --http --port 8421` serves streamable HTTP instead of stdio. As built, `wait_for_job` takes `timeout_s` up to 600 and reports progress notifications. `get_preview` returns text plus an MCP image block, and has structured output turned off because structured content cannot carry an image.
 
 ### 10.5 Example agent workflows
 - "Render frames 1–120 of `~/proj/shot04.blend` at 50% resolution as a preview, then the full thing if it looks right." → `render_file` → `wait_for_job` → `get_preview` (the agent looks at the image) → `submit_job` at full settings.
@@ -441,7 +441,7 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 
 - **Event types**: `job.queued`, `job.started`, `job.done`, `job.failed`, `job.cancelled`, `task.failed`, `worker.online`, `worker.offline`, `blender.download_failed`.
 - **Browser**: the dashboard uses the SSE stream plus the Web Notifications API (asks permission once).
-- **Webhooks**: POST JSON to any URL, with an HMAC-SHA256 signature header (`X-BlendFarm-Signature`). Presets that format the payload:
+- **Webhooks**: POST JSON to any URL, with an HMAC-SHA256 signature header (`X-BlendStead-Signature`). Presets that format the payload:
   - **ntfy** (self-hostable, push to phone and desktop)
   - **Discord** / **Slack** incoming webhooks
   - Generic JSON
@@ -452,12 +452,12 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 
 ## 12. Networking and security (single user, trusted LAN)
 
-- The coordinator listens on `0.0.0.0:8420` (configurable). Workers and clients find it with mDNS `_blendfarm._tcp.local`, or by URL.
+- The coordinator listens on `0.0.0.0:8420` (configurable). Workers and clients find it with mDNS `_blendstead._tcp.local`, or by URL.
 - **One shared token** is created on first run (`secrets.token_urlsafe(32)`) and printed or shown in the dashboard. Workers, the add-on, the CLI and MCP all send it as a Bearer token. The dashboard logs in with the same token and keeps it in a cookie (HttpOnly, SameSite=Strict).
 - Optional HTTPS with a self-signed certificate (phase 6). By default it is plain HTTP, which is acceptable on a trusted LAN. The login page says so.
   - **As built:** `--https` makes an ECDSA P-256 certificate in `data/tls/` with every local address and hostname in its SANs.
-  - **Trust by fingerprint:** clients pin its SHA-256 fingerprint (`BLENDFARM_CERT_SHA256`; mDNS TXT `tls=1 sha256=...`). The pinned certificate becomes the only trusted root, and the hostname is not checked.
-  - **Other options:** `--cert/--key` for your own certificate, with `BLENDFARM_CA_CERT` on clients. The login cookie becomes `Secure`.
+  - **Trust by fingerprint:** clients pin its SHA-256 fingerprint (`BLENDSTEAD_CERT_SHA256`; mDNS TXT `tls=1 sha256=...`). The pinned certificate becomes the only trusted root, and the hostname is not checked.
+  - **Other options:** `--cert/--key` for your own certificate, with `BLENDSTEAD_CA_CERT` on clients. The login cookie becomes `Secure`.
   - **Antivirus HTTPS scanning:** it re-signs even loopback TLS (seen with Avast on the build machine), which correctly fails the pin. The error names the foreign issuer.
 - Safety measures even on a trusted LAN:
   - Safe zip extraction (no absolute paths, no `..`, limit on extracted size, limit on file count).
@@ -471,16 +471,16 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 ## 13. Repository layout and tech stack
 
 ```
-blendfarm/
+blendstead/
   pyproject.toml                  # uv workspace
   packages/
     core/                         # shared models, client lib, .blend header parser
-      blendfarm_core/
+      blendstead_core/
         blendheader.py
         client.py                 # REST client used by CLI, MCP, worker
         schemas.py                # pydantic models shared by API and clients
     coordinator/
-      blendfarm_coordinator/
+      blendstead_coordinator/
         app.py                    # FastAPI app factory
         api/ (uploads.py, jobs.py, workers.py, blender.py, events.py, webhooks.py)
         scheduler.py
@@ -492,20 +492,20 @@ blendfarm/
         db.py, models.py
         web/ (templates/, static/)
     worker/
-      blendfarm_worker/
+      blendstead_worker/
         main.py                   # loop: claim → prepare → run → upload
         blender_manager.py        # resolve, download, check, extract, LRU
         project_cache.py
         runner.py                 # subprocess + stdout parser
         probe.py                  # capability probe
         scripts/ (task_setup.py, inspect.py, merge.py)   # run inside Blender
-        service/ (windows.ps1, blendfarm-worker.service, com.blendfarm.worker.plist)
+        service/ (windows.ps1, blendstead-worker.service, com.blendstead.worker.plist)
     mcp/
-      blendfarm_mcp/server.py
+      blendstead_mcp/server.py
     cli/
-      blendfarm_cli/main.py       # typer
+      blendstead_cli/main.py       # typer
   addon/
-    blendfarm_submitter/ (__init__.py, blender_manifest.toml, ops.py, panel.py, prefs.py, packer.py)
+    blendstead_submitter/ (__init__.py, blender_manifest.toml, ops.py, panel.py, prefs.py, packer.py)
   tests/
     fixtures/ (small .blend files for 3.6, 4.2, 4.5, 5.0; zstd and plain)
     unit/  integration/  e2e/
@@ -568,7 +568,7 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 
 **Open questions to settle during build**
 1. ~~Copy finished frames to a folder such as a NAS?~~ Built.
-   - **Setting:** a farm-wide copy folder (`CopySettings` in `farm_settings`, `BLENDFARM_COPY_DIR`), checked for write access when set, plus "copy by default".
+   - **Setting:** a farm-wide copy folder (`CopySettings` in `farm_settings`, `BLENDSTEAD_COPY_DIR`), checked for write access when set, plus "copy by default".
    - **Per job:** `copy_frames` and `copy_subfolder`. Copies go into `<copy folder>/<sub-folder or "job name (id)">/[<scene>/]`.
    - **How it copies:** a 2-thread `Copier` runs after each frame or video upload. It writes to a `.part` file, then renames it. Each output gets a `copied_at` time; failures go in `Job.copy_error`, and the `copy-again` action requeues everything.
 2. ~~Default output format: EXR or PNG?~~ **PNG**.

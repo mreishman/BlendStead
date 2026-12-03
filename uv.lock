@@ -8,12 +8,12 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "blendfarm-cli",
-    "blendfarm-coordinator",
-    "blendfarm-core",
-    "blendfarm-mcp",
-    "blendfarm-worker",
-    "blendfarm-workspace",
+    "blendstead-cli",
+    "blendstead-coordinator",
+    "blendstead-core",
+    "blendstead-mcp",
+    "blendstead-worker",
+    "blendstead-workspace",
 ]
 
 [[package]]
@@ -57,26 +57,26 @@ wheels = [
 ]
 
 [[package]]
-name = "blendfarm-cli"
+name = "blendstead-cli"
 version = "0.5.0"
 source = { editable = "packages/cli" }
 dependencies = [
-    { name = "blendfarm-core" },
+    { name = "blendstead-core" },
     { name = "typer" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "blendfarm-core", editable = "packages/core" },
+    { name = "blendstead-core", editable = "packages/core" },
     { name = "typer", specifier = ">=0.12" },
 ]
 
 [[package]]
-name = "blendfarm-coordinator"
+name = "blendstead-coordinator"
 version = "0.1.0"
 source = { editable = "packages/coordinator" }
 dependencies = [
-    { name = "blendfarm-core" },
+    { name = "blendstead-core" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "jinja2" },
@@ -89,7 +89,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "blendfarm-core", editable = "packages/core" },
+    { name = "blendstead-core", editable = "packages/core" },
     { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "jinja2", specifier = ">=3.1" },
@@ -101,7 +101,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "blendfarm-core"
+name = "blendstead-core"
 version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
@@ -120,47 +120,47 @@ requires-dist = [
 ]
 
 [[package]]
-name = "blendfarm-mcp"
+name = "blendstead-mcp"
 version = "0.5.0"
 source = { editable = "packages/mcp" }
 dependencies = [
-    { name = "blendfarm-core" },
+    { name = "blendstead-core" },
     { name = "mcp" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "blendfarm-core", editable = "packages/core" },
+    { name = "blendstead-core", editable = "packages/core" },
     { name = "mcp", specifier = ">=1.10" },
 ]
 
 [[package]]
-name = "blendfarm-worker"
+name = "blendstead-worker"
 version = "0.1.0"
 source = { editable = "packages/worker" }
 dependencies = [
-    { name = "blendfarm-core" },
+    { name = "blendstead-core" },
     { name = "psutil" },
     { name = "zeroconf" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "blendfarm-core", editable = "packages/core" },
+    { name = "blendstead-core", editable = "packages/core" },
     { name = "psutil", specifier = ">=5.9" },
     { name = "zeroconf", specifier = ">=0.132" },
 ]
 
 [[package]]
-name = "blendfarm-workspace"
+name = "blendstead-workspace"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "blendfarm-cli" },
-    { name = "blendfarm-coordinator" },
-    { name = "blendfarm-core" },
-    { name = "blendfarm-mcp" },
-    { name = "blendfarm-worker" },
+    { name = "blendstead-cli" },
+    { name = "blendstead-coordinator" },
+    { name = "blendstead-core" },
+    { name = "blendstead-mcp" },
+    { name = "blendstead-worker" },
 ]
 
 [package.dev-dependencies]
@@ -171,11 +171,11 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "blendfarm-cli", editable = "packages/cli" },
-    { name = "blendfarm-coordinator", editable = "packages/coordinator" },
-    { name = "blendfarm-core", editable = "packages/core" },
-    { name = "blendfarm-mcp", editable = "packages/mcp" },
-    { name = "blendfarm-worker", editable = "packages/worker" },
+    { name = "blendstead-cli", editable = "packages/cli" },
+    { name = "blendstead-coordinator", editable = "packages/coordinator" },
+    { name = "blendstead-core", editable = "packages/core" },
+    { name = "blendstead-mcp", editable = "packages/mcp" },
+    { name = "blendstead-worker", editable = "packages/worker" },
 ]
 
 [package.metadata.requires-dev]

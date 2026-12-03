@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blendfarm_coordinator.app import create_app
-from blendfarm_coordinator.config import Settings
+from blendstead_coordinator.app import create_app
+from blendstead_coordinator.config import Settings
 
 TOKEN = "test-token"
 FAKE_BLENDER = Path(__file__).parent / "fakes" / "fake_blender.py"

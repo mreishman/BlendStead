@@ -2,7 +2,7 @@ import gzip
 
 import pytest
 
-from blendfarm_core.blendheader import (
+from blendstead_core.blendheader import (
     BlendHeaderError,
     parse_header,
     read_header,

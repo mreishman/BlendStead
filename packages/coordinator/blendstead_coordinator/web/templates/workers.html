@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Workers · BlendStead{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Workers</h1></div>
+<section data-fragment="/ui/workers" data-events="worker">
+  {% include "_workers.html" %}
+</section>
+<details class="howto">
+  <summary>Add a worker</summary>
+  <p>On another machine on this network, install BlendStead and run:</p>
+  <pre>uv run blendstead-worker --token &lt;farm token&gt;</pre>
+  <p>It finds this coordinator on its own. If it does not, add <code>--coordinator http://&lt;this machine's address&gt;:8420</code>. Blender is downloaded the first time a job needs it.</p>
+</details>
+{% endblock %}

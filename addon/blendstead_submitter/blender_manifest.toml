@@ -1,0 +1,20 @@
+schema_version = "1.0.0"
+
+id = "blendstead_submitter"
+version = "0.6.0"
+name = "BlendStead Submitter"
+tagline = "Render on your own BlendStead render farm from inside Blender"
+maintainer = "BlendStead"
+type = "add-on"
+tags = ["Render"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Send scenes to and fetch renders from your BlendStead farm"
+files = "Pack the scene and save downloaded renders"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc"]

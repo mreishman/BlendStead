@@ -1,1 +1,0 @@
-"""BlendFarm command-line client."""

@@ -5,10 +5,10 @@ import zipfile
 
 import pytest
 
-from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import ImageOptions, JobCreate, ProbeResult, WorkerCapabilities
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_core.client import FarmAPIError, FarmClient
+from blendstead_core.schemas import ImageOptions, JobCreate, ProbeResult, WorkerCapabilities
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities, fake_blend
 
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

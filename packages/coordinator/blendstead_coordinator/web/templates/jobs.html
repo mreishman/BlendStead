@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Jobs · BlendStead{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Jobs</h1>
+  <a class="button primary" href="/upload">New render</a>
+</div>
+<section data-fragment="/ui/jobs" data-events="job worker">
+  {% include "_jobs.html" %}
+</section>
+{% endblock %}

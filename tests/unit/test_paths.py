@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from blendfarm_core.paths import long_path
+from blendstead_core.paths import long_path
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows path rules")
 
@@ -27,7 +27,7 @@ def test_long_path_is_idempotent():
 def test_extract_past_260_characters(tmp_path):
     import zipfile
 
-    from blendfarm_core.safezip import safe_extract
+    from blendstead_core.safezip import safe_extract
 
     deep = "/".join(["d" * 40] * 8) + "/file.txt"  # well past 260 once under tmp_path
     archive = tmp_path / "deep.zip"

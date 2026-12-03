@@ -1,7 +1,7 @@
 import sqlite3
 
-from blendfarm_coordinator.db import add_missing_columns, make_engine
-from blendfarm_core import discovery
+from blendstead_coordinator.db import add_missing_columns, make_engine
+from blendstead_core import discovery
 
 
 def test_adds_missing_columns_to_old_table(tmp_path):

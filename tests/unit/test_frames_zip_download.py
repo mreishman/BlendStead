@@ -5,16 +5,16 @@ import zipfile
 import httpx
 import pytest
 
-from blendfarm_coordinator.api.jobs import iter_zip
-from blendfarm_core.download import ChecksumError, download
-from blendfarm_core.frames import blender_frame_arg, chunk, frame_list, parse_frame_range
-from blendfarm_core.safezip import (
+from blendstead_coordinator.api.jobs import iter_zip
+from blendstead_core.download import ChecksumError, download
+from blendstead_core.frames import blender_frame_arg, chunk, frame_list, parse_frame_range
+from blendstead_core.safezip import (
     UnsafeArchiveError,
     check_members,
     pick_main_blend,
     safe_extract,
 )
-from blendfarm_worker.runner import RenderProgress
+from blendstead_worker.runner import RenderProgress
 
 
 # --- frames ---------------------------------------------------------------------------

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Notifications · BlendStead{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Notifications</h1></div>
+<p class="lede">The dashboard can show a desktop notification when a job finishes or fails while this tab is open: use "Notify me" in the top bar. To hear about renders when the dashboard is closed, send them to a webhook.</p>
+
+<section data-fragment="/ui/webhooks" data-events="notice">
+  {% include "_webhooks.html" %}
+</section>
+
+<form class="submit-form" id="webhook-form">
+  <h2 class="section-title">Add a webhook</h2>
+  <div class="field-row">
+    <div class="field"><label for="w-name">Name</label><input id="w-name" name="name" required placeholder="Phone"></div>
+    <div class="field small"><label for="w-kind">Service</label>
+      <select id="w-kind" name="kind">
+        <option value="ntfy">ntfy</option><option value="discord">Discord</option>
+        <option value="slack">Slack</option><option value="json">Other (JSON)</option>
+      </select></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="w-url">URL</label>
+      <input id="w-url" name="url" type="url" required placeholder="https://ntfy.sh/your-topic" aria-describedby="w-url-hint"></div>
+  </div>
+  <p class="hint" id="w-url-hint">ntfy: the topic URL. Discord and Slack: the channel's incoming webhook URL. Other: any URL that accepts a JSON POST.</p>
+  <fieldset class="mode-choice">
+    <legend>Send these events</legend>
+    {% for ev, label in [("job.done", "A job finished"), ("job.failed", "A job failed"), ("task.failed", "A chunk failed for good"),
+                         ("job.cancelled", "A job was cancelled"), ("job.started", "A job started"),
+                         ("worker.offline", "A worker stopped responding"), ("worker.online", "A worker came back")] %}
+    <label class="check"><input type="checkbox" name="events" value="{{ ev }}" {% if ev in ("job.done", "job.failed", "worker.offline") %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="field-row json-only" hidden>
+    <div class="field"><label for="w-secret">Signing secret (optional)</label>
+      <input id="w-secret" name="secret" autocomplete="off" aria-describedby="w-secret-hint"></div>
+  </div>
+  <p class="hint json-only" id="w-secret-hint" hidden>With a secret, each request carries <code>X-BlendStead-Signature: sha256=…</code>, an HMAC of the body, so the receiver can check it came from this farm.</p>
+  <p class="field-error" id="webhook-error" role="alert" hidden></p>
+  <button type="submit" class="primary">Add webhook</button>
+</form>
+{% endblock %}

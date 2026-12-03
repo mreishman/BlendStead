@@ -6,12 +6,12 @@ import json
 import pytest
 from sqlmodel import Session
 
-from blendfarm_coordinator.db import make_engine
-from blendfarm_coordinator.events import EventBus, attach
-from blendfarm_coordinator.models import Worker
-from blendfarm_coordinator.web.routes import FrameCell, strip
-from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import (
+from blendstead_coordinator.db import make_engine
+from blendstead_coordinator.events import EventBus, attach
+from blendstead_coordinator.models import Worker
+from blendstead_coordinator.web.routes import FrameCell, strip
+from blendstead_core.client import FarmAPIError, FarmClient
+from blendstead_core.schemas import (
     JobCreate,
     JobStatus,
     ProbeResult,
@@ -19,8 +19,8 @@ from blendfarm_core.schemas import (
     TaskFail,
     WorkerCapabilities,
 )
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities, fake_blend
 
 

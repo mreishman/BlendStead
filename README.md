@@ -1,8 +1,8 @@
-# BlendFarm
+# BlendStead
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Phase 6 (Blender add-on, services, storage limits, HTTPS).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendfarm` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
+**Status: Phase 6 (Blender add-on, services, storage limits, HTTPS).** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
 
 ## Layout
 
@@ -11,9 +11,9 @@ A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](
 | `packages/core` | Shared API schemas, REST client, `.blend` header parser, frame lists, safe zip extraction, resumable downloads |
 | `packages/coordinator` | FastAPI coordinator: uploads, projects, jobs, task queue with leases and retries, Blender release manifest |
 | `packages/worker` | Worker agent: Blender download and cache, project cache, runs Blender and uploads frames |
-| `packages/cli` | `blendfarm` command-line client, including `blendfarm service` installers |
-| `packages/mcp` | `blendfarm-mcp` MCP server for AI agents |
-| `addon/blendfarm_submitter` | Blender extension (4.2+): submit, follow and download from inside Blender |
+| `packages/cli` | `blendstead` command-line client, including `blendstead service` installers |
+| `packages/mcp` | `blendstead-mcp` MCP server for AI agents |
+| `addon/blendstead_submitter` | Blender extension (4.2+): submit, follow and download from inside Blender |
 
 ## Setup
 
@@ -34,22 +34,22 @@ uv sync --system-certs
 On the coordinator machine:
 
 ```powershell
-uv run blendfarm-coordinator
+uv run blendstead-coordinator
 ```
 
-It listens on `0.0.0.0:8420`. On first run it creates a token in its data folder (`%LOCALAPPDATA%\BlendFarm\coordinator\token.txt` on Windows). To print it:
+It listens on `0.0.0.0:8420`. On first run it creates a token in its data folder (`%LOCALAPPDATA%\BlendStead\coordinator\token.txt` on Windows). To print it:
 
 ```powershell
-uv run blendfarm-coordinator --show-token
+uv run blendstead-coordinator --show-token
 ```
 
 On each worker machine (or the same machine):
 
 ```powershell
-uv run blendfarm-worker --token <token>
+uv run blendstead-worker --token <token>
 ```
 
-The worker finds the coordinator on the LAN by itself (mDNS). If it can't, for example on a network that blocks multicast, give the address with `--coordinator http://<coordinator-ip>:8420`. `BLENDFARM_URL` and `BLENDFARM_TOKEN` environment variables work in place of the flags, and `--blender-dir` chooses where Blender builds are kept. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections. The coordinator's `--no-mdns` turns advertising off.
+The worker finds the coordinator on the LAN by itself (mDNS). If it can't, for example on a network that blocks multicast, give the address with `--coordinator http://<coordinator-ip>:8420`. `BLENDSTEAD_URL` and `BLENDSTEAD_TOKEN` environment variables work in place of the flags, and `--blender-dir` chooses where Blender builds are kept. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections. The coordinator's `--no-mdns` turns advertising off.
 
 Open the dashboard at `http://<coordinator>:8420/` and log in with the token.
 
@@ -78,8 +78,8 @@ The dashboard is the easy way. From a script, use the Python client. Save this a
 
 ```python
 from pathlib import Path
-from blendfarm_core.client import FarmClient
-from blendfarm_core.schemas import JobCreate
+from blendstead_core.client import FarmClient
+from blendstead_core.schemas import JobCreate
 
 farm = FarmClient("http://localhost:8420", "<token>")
 project = farm.wait_for_project(farm.upload_file("shot.blend").id)  # inspected by a worker
@@ -93,56 +93,56 @@ farm.download_job_zip(job.id, Path("shot_frames.zip"))
 
 ### Where Blender comes from
 
-Workers keep Blender builds in `%LOCALAPPDATA%\BlendFarm\blender\<version>` (`~/.local/share/blendfarm/blender` on Linux, `~/Library/Application Support/BlendFarm/blender` on macOS). They download each version the first time a job needs it:
+Workers keep Blender builds in `%LOCALAPPDATA%\BlendStead\blender\<version>` (`~/.local/share/blendstead/blender` on Linux, `~/Library/Application Support/BlendStead/blender` on macOS). They download each version the first time a job needs it:
 
 - **Sources:** download.blender.org first, then official mirrors. blender.org's Cloudflare bot check can block automated downloads, and the mirrors keep the farm working when it does.
 - **Checks:** every build is checked against its published SHA-256. A checksum that comes from a mirror must match on a second mirror.
-- **Your own source list:** set `BLENDFARM_BLENDER_SOURCES` to a comma-separated list of release-folder URLs.
+- **Your own source list:** set `BLENDSTEAD_BLENDER_SOURCES` to a comma-separated list of release-folder URLs.
 
 ## Command line
 
-`blendfarm` uses the same connection settings as the worker: `--url`/`BLENDFARM_URL` (found by mDNS if left out) and `--token`/`BLENDFARM_TOKEN`.
+`blendstead` uses the same connection settings as the worker: `--url`/`BLENDSTEAD_URL` (found by mDNS if left out) and `--token`/`BLENDSTEAD_TOKEN`.
 
 ```powershell
-uv run blendfarm submit shot.blend --frames 1-120 --video --download shot_frames.zip
+uv run blendstead submit shot.blend --frames 1-120 --video --download shot_frames.zip
 ```
 
 ```powershell
-uv run blendfarm submit still.blend --tiles 4x4 --wait
+uv run blendstead submit still.blend --tiles 4x4 --wait
 ```
 
-Other commands: `jobs`, `status <job>`, `wait <job>`, `download <job> [--video]`, `logs <task>`, `pause`/`resume`/`cancel`/`retry <job>`, `workers`, `prefetch <version>`, and `webhooks add|list|test|remove`. Job ids can be shortened to their first characters, as `blendfarm jobs` prints them.
+Other commands: `jobs`, `status <job>`, `wait <job>`, `download <job> [--video]`, `logs <task>`, `pause`/`resume`/`cancel`/`retry <job>`, `workers`, `prefetch <version>`, and `webhooks add|list|test|remove`. Job ids can be shortened to their first characters, as `blendstead jobs` prints them.
 
 ## AI agents (MCP)
 
-`blendfarm-mcp` is an MCP server that lets an agent render on the farm:
+`blendstead-mcp` is an MCP server that lets an agent render on the farm:
 - **Rendering:** `render_file`, `upload_project`, `submit_job`.
 - **Following a job:** `wait_for_job`, `get_job` (failed chunks come with the end of their Blender log), and `get_preview`, which returns the rendered image so the agent can look at it.
 - **Results and control:** `download_results`, `control_job`, workers and Blender versions.
 
 There is deliberately no tool for deleting jobs.
 
-Add it to Claude Code (run in the repository folder; `BLENDFARM_URL` can be left out to use mDNS):
+Add it to Claude Code (run in the repository folder; `BLENDSTEAD_URL` can be left out to use mDNS):
 
 ```powershell
-claude mcp add blendfarm --env BLENDFARM_TOKEN=<token> --env BLENDFARM_URL=http://<coordinator>:8420 -- uv --directory "$PWD" run blendfarm-mcp
+claude mcp add blendstead --env BLENDSTEAD_TOKEN=<token> --env BLENDSTEAD_URL=http://<coordinator>:8420 -- uv --directory "$PWD" run blendstead-mcp
 ```
 
-Claude Desktop and other MCP clients use the same command and environment in their JSON config. `blendfarm-mcp --http` serves streamable HTTP on port 8421 instead of stdio. File paths in tool calls are paths on the machine running the MCP server.
+Claude Desktop and other MCP clients use the same command and environment in their JSON config. `blendstead-mcp --http` serves streamable HTTP on port 8421 instead of stdio. File paths in tool calls are paths on the machine running the MCP server.
 
 ## Notifications
 
 - **In the browser:** "Notify me" in the dashboard's top bar shows a desktop notification when a job finishes or fails, or a worker stops responding, while a dashboard tab is open.
-- **When the dashboard is closed:** add a webhook on the Notifications page or with `blendfarm webhooks add`.
+- **When the dashboard is closed:** add a webhook on the Notifications page or with `blendstead webhooks add`.
   - **ntfy:** a topic URL, for phone and desktop push.
   - **Discord and Slack:** incoming webhook URLs.
-  - **Other services:** any URL that accepts JSON. With a secret, each request is signed with an `X-BlendFarm-Signature: sha256=<HMAC of the body>` header.
+  - **Other services:** any URL that accepts JSON. With a secret, each request is signed with an `X-BlendStead-Signature: sha256=<HMAC of the body>` header.
 - **Events you can subscribe to:**
   - `job.started`, `job.done`, `job.failed` and `job.cancelled`
   - `task.failed` (a chunk failed for good)
   - `worker.offline` and `worker.online`
 
-Set `BLENDFARM_PUBLIC_URL` on the coordinator if the links in notifications should use a different address than `http://<hostname>:8420`.
+Set `BLENDSTEAD_PUBLIC_URL` on the coordinator if the links in notifications should use a different address than `http://<hostname>:8420`.
 
 ## Video
 
@@ -176,7 +176,7 @@ The dashboard shows only the settings that apply to the chosen format; the CLI h
 ## Copy frames to a NAS
 
 The coordinator can also copy every finished frame (and video) to a folder it can write to, such as a NAS share (`\\nas\renders` on Windows, or a mounted `/mnt/nas/renders`):
-1. **Set the folder:** on the dashboard's **Storage** page, or with `BLENDFARM_COPY_DIR` at start-up. The coordinator checks it can write there before saving.
+1. **Set the folder:** on the dashboard's **Storage** page, or with `BLENDSTEAD_COPY_DIR` at start-up. The coordinator checks it can write there before saving.
 2. **Choose which jobs copy:** "Copy every new job" turns copying on by default. Each job can still opt in or out: the render form's checkbox, `--copy/--no-copy`, `copy_frames`, or the add-on's **Copy Frames** option.
 3. **Where copies go:** each job copies into its own folder, `<job name> (<id>)`. Choose another with **Folder inside it**, `--copy-to` or `copy_subfolder`. Several scenes get a folder each inside it.
 
@@ -187,12 +187,12 @@ Copies run in the background as frames finish, so a slow NAS never holds up rend
 Build the extension once (any Blender 4.2 or later):
 
 ```powershell
-blender --command extension build --source-dir addon/blendfarm_submitter --output-dir dist
+blender --command extension build --source-dir addon/blendstead_submitter --output-dir dist
 ```
 
-In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendfarm_submitter-0.6.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
+In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.6.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
 
-The panel is in **Render Properties > BlendFarm**; **File > Submit to BlendFarm** does the same.
+The panel is in **Render Properties > BlendStead**; **File > Submit to BlendStead** does the same.
 - **Package:**
   - **Pack into .blend** runs a second Blender in the background. It makes paths relative, packs images, sounds, fonts and linked libraries into a copy, and leaves your open file alone.
   - **Zip project folder** sends the .blend with every file it uses from its folder. Use it for things that cannot be packed: simulation and geometry-node bakes, VDB volumes, Alembic or USD caches, and image sequences. Files outside the .blend's folder stop the submit with a message.
@@ -205,53 +205,53 @@ The add-on uses only Python's standard library, so it needs no extra packages. B
 
 ## Storage
 
-Uploaded projects and rendered frames stay on the coordinator until you delete them or a rule removes them. Set the rules on the dashboard's **Storage** page, with `blendfarm storage policy`, or with environment variables at start-up:
-- **Age limit** (`BLENDFARM_RETENTION_DAYS`): finished jobs older than this are removed, counted from when they finished. Projects no job uses any more go after the same time.
-- **Size limit** (`BLENDFARM_MAX_STORAGE_GB`): over it, the oldest finished jobs go first, then unused projects.
-- **Blender builds** (`BLENDFARM_BLENDER_CACHE_GB`, default 30): the coordinator's copies of Blender for LAN workers; the least recently used go first.
+Uploaded projects and rendered frames stay on the coordinator until you delete them or a rule removes them. Set the rules on the dashboard's **Storage** page, with `blendstead storage policy`, or with environment variables at start-up:
+- **Age limit** (`BLENDSTEAD_RETENTION_DAYS`): finished jobs older than this are removed, counted from when they finished. Projects no job uses any more go after the same time.
+- **Size limit** (`BLENDSTEAD_MAX_STORAGE_GB`): over it, the oldest finished jobs go first, then unused projects.
+- **Blender builds** (`BLENDSTEAD_BLENDER_CACHE_GB`, default 30): the coordinator's copies of Blender for LAN workers; the least recently used go first.
 
 The rules are off by default, except the 30 GB limit for Blender builds. What the rules never remove:
 - Queued, running and paused jobs.
-- Jobs marked **Keep** (on the job page, or `blendfarm keep <job>`).
+- Jobs marked **Keep** (on the job page, or `blendstead keep <job>`).
 - The projects those jobs use.
 
-Unfinished uploads are removed after a day. Cleanup runs every 10 minutes. **Preview cleanup** and `blendfarm storage cleanup --dry-run` list what would go without removing anything.
+Unfinished uploads are removed after a day. Cleanup runs every 10 minutes. **Preview cleanup** and `blendstead storage cleanup --dry-run` list what would go without removing anything.
 
 ## Run as a service
 
-`blendfarm service` makes a worker or the coordinator start by itself. It installs a Task Scheduler task on Windows, a systemd user service on Linux, or a launchd agent on macOS:
+`blendstead service` makes a worker or the coordinator start by itself. It installs a Task Scheduler task on Windows, a systemd user service on Linux, or a launchd agent on macOS:
 
 ```powershell
-uv run blendfarm --token <token> service install worker -- --name gpu-box
+uv run blendstead --token <token> service install worker -- --name gpu-box
 ```
 
 ```powershell
-uv run blendfarm service install coordinator
+uv run blendstead service install coordinator
 ```
 
 - **When it starts:** `--start boot` (the default) starts the service at power-on, before anyone logs in. On Windows that needs an administrator terminal; on Linux it turns on systemd "lingering". `--start logon` starts it when you log in. macOS services always start at login, so turn on automatic login for a render box.
 - **Settings:**
   - Arguments after `--` go to the program.
-  - The `BLENDFARM_*` variables set in your terminal, plus `--token` for a worker, are saved for the service. They go in a file only you can read.
+  - The `BLENDSTEAD_*` variables set in your terminal, plus `--token` for a worker, are saved for the service. They go in a file only you can read.
   - `--print` shows the files without installing anything.
 - **Running user:** the service runs as you, so it uses the same data folder and Blender downloads as running the command by hand.
 
-Check on it with `blendfarm service status worker`, and remove it with `blendfarm service uninstall worker`. Logs go to `%LOCALAPPDATA%\BlendFarm\services` on Windows, `~/Library/Application Support/BlendFarm/services` on macOS, and `journalctl --user -u blendfarm-worker` on Linux.
+Check on it with `blendstead service status worker`, and remove it with `blendstead service uninstall worker`. Logs go to `%LOCALAPPDATA%\BlendStead\services` on Windows, `~/Library/Application Support/BlendStead/services` on macOS, and `journalctl --user -u blendstead-worker` on Linux.
 
 ## HTTPS
 
 On a home network you trust, plain HTTP is fine, and the login page says when a connection is not encrypted. To encrypt traffic:
 
 ```powershell
-uv run blendfarm-coordinator --https
+uv run blendstead-coordinator --https
 ```
 
 The first run makes a self-signed certificate in the coordinator's data folder and prints its SHA-256 fingerprint. `--show-cert` prints the fingerprint again. Clients trust that exact certificate by its fingerprint, with no certificate authority or per-machine install:
 - **Workers and the CLI that find the coordinator by mDNS** get the fingerprint automatically.
-- **Workers and the CLI given a URL:** set `BLENDFARM_CERT_SHA256` to the fingerprint and use the `https://` URL.
+- **Workers and the CLI given a URL:** set `BLENDSTEAD_CERT_SHA256` to the fingerprint and use the `https://` URL.
 - **The Blender add-on:** **Find** fills the fingerprint in, or paste it into the add-on preferences.
 - **Browsers** warn about a self-signed certificate once; accept it for this address.
-- **Your own certificate:** `--cert cert.pem --key key.pem`. Clients then need it trusted by the operating system, or `BLENDFARM_CA_CERT=<ca.pem>`.
+- **Your own certificate:** `--cert cert.pem --key key.pem`. Clients then need it trusted by the operating system, or `BLENDSTEAD_CA_CERT=<ca.pem>`.
 
 Antivirus "HTTPS scanning" (Avast, for example) re-signs encrypted connections, even to this computer, so the fingerprint no longer matches and clients refuse to connect. The error says so. Exclude the coordinator's address from HTTPS scanning, or keep plain HTTP.
 

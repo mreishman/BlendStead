@@ -1,7 +1,7 @@
 import pytest
 
-from blendfarm_coordinator.db import make_engine
-from blendfarm_coordinator.manifest import (
+from blendstead_coordinator.db import make_engine
+from blendstead_coordinator.manifest import (
     BlenderManifest,
     ManifestError,
     parse_listing,

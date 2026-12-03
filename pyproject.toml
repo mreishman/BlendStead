@@ -1,14 +1,14 @@
 [project]
-name = "blendfarm-workspace"
+name = "blendstead-workspace"
 version = "0.1.0"
-description = "BlendFarm: a local Blender render farm (workspace root)"
+description = "BlendStead: a local Blender render farm (workspace root)"
 requires-python = ">=3.12"
 dependencies = [
-    "blendfarm-core",
-    "blendfarm-coordinator",
-    "blendfarm-worker",
-    "blendfarm-mcp",
-    "blendfarm-cli",
+    "blendstead-core",
+    "blendstead-coordinator",
+    "blendstead-worker",
+    "blendstead-mcp",
+    "blendstead-cli",
 ]
 
 [dependency-groups]
@@ -25,11 +25,11 @@ package = false
 members = ["packages/*"]
 
 [tool.uv.sources]
-blendfarm-core = { workspace = true }
-blendfarm-coordinator = { workspace = true }
-blendfarm-worker = { workspace = true }
-blendfarm-mcp = { workspace = true }
-blendfarm-cli = { workspace = true }
+blendstead-core = { workspace = true }
+blendstead-coordinator = { workspace = true }
+blendstead-worker = { workspace = true }
+blendstead-mcp = { workspace = true }
+blendstead-cli = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -21,16 +21,16 @@ import uvicorn
 from sqlmodel import Session, select
 from typer.testing import CliRunner
 
-from blendfarm_cli import main as cli
-from blendfarm_cli import service
-from blendfarm_coordinator.models import Job, Project, Task, Upload
-from blendfarm_coordinator.storage import GB
-from blendfarm_coordinator.tls import ensure_self_signed, fingerprint
-from blendfarm_core import net
-from blendfarm_core.client import FarmClient
-from blendfarm_core.schemas import ProbeResult, WorkerCapabilities
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_cli import main as cli
+from blendstead_cli import service
+from blendstead_coordinator.models import Job, Project, Task, Upload
+from blendstead_coordinator.storage import GB
+from blendstead_coordinator.tls import ensure_self_signed, fingerprint
+from blendstead_core import net
+from blendstead_core.client import FarmClient
+from blendstead_core.schemas import ProbeResult, WorkerCapabilities
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities, fake_blend
 
 DAY = 86400
@@ -38,7 +38,7 @@ DAY = 86400
 
 # --------------------------------------------------------------------------- the add-on's pure-Python modules
 
-ADDON = Path(__file__).resolve().parents[2] / "addon" / "blendfarm_submitter"
+ADDON = Path(__file__).resolve().parents[2] / "addon" / "blendstead_submitter"
 
 
 @pytest.fixture(scope="module")
@@ -260,10 +260,10 @@ def test_mdns_advertises_https_fingerprint(addon):
     def name(n):
         return farm._encode_name(n)
 
-    inst = "BlendFarm on box._blendfarm._tcp.local"
+    inst = "BlendStead on box._blendstead._tcp.local"
     txt = b"".join(bytes([len(e)]) + e for e in (b"version=0.6", b"tls=1", b"sha256=" + b"ab" * 32))
     records = [
-        (name("_blendfarm._tcp.local"), 12, name(inst)),
+        (name("_blendstead._tcp.local"), 12, name(inst)),
         (name(inst), 33, struct.pack("!HHH", 0, 0, 8420) + name("box.local")),
         (name(inst), 16, txt),
         (name("box.local"), 1, socket.inet_aton("192.168.1.20")),
@@ -274,7 +274,7 @@ def test_mdns_advertises_https_fingerprint(addon):
     assert len(found) == 1
     f = found[0]
     assert f.urls == ["https://192.168.1.20:8420"] and f.props["sha256"] == "ab" * 32
-    assert farm.build_query(7)[12:] == name("_blendfarm._tcp.local") + struct.pack("!HH", 12, 1)
+    assert farm.build_query(7)[12:] == name("_blendstead._tcp.local") + struct.pack("!HH", 12, 1)
 
 
 def test_local_addresses(addon):
@@ -288,13 +288,13 @@ def test_local_addresses(addon):
 
 @pytest.mark.parametrize("platform", ["win32", "linux", "darwin"])
 def test_service_files(platform, tmp_path):
-    s = service.Service("worker", "boot", ["/opt/bf/blendfarm-worker", "--name", "gpu box"],
-                        {"BLENDFARM_TOKEN": "t0k%en", "BLENDFARM_URL": "http://farm:8420"},
+    s = service.Service("worker", "boot", ["/opt/bf/blendstead-worker", "--name", "gpu box"],
+                        {"BLENDSTEAD_TOKEN": "t0k%en", "BLENDSTEAD_URL": "http://farm:8420"},
                         platform=platform, user="ren", home=tmp_path / "home", data_dir=tmp_path / "data")
     files = s.files()
     if platform == "win32":
         launcher, xml = files.values()
-        assert 'set "BLENDFARM_TOKEN=t0k%%en"' in launcher and '"--name" "gpu box"' in launcher
+        assert 'set "BLENDSTEAD_TOKEN=t0k%%en"' in launcher and '"--name" "gpu box"' in launcher
         assert launcher.rstrip().endswith('2>&1')
         root = ElementTree.fromstring(xml.split("?>", 1)[1])
         ns = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
@@ -302,30 +302,30 @@ def test_service_files(platform, tmp_path):
         assert root.find(".//t:LogonType", ns).text == "S4U"
         assert root.find(".//t:ExecutionTimeLimit", ns).text == "PT0S"
         logon = service.Service("worker", "logon", ["x"], {}, platform="win32", user="ren", data_dir=tmp_path)
-        assert "<LogonTrigger>" in logon.files()[tmp_path / "services" / "blendfarm-worker.xml"]
+        assert "<LogonTrigger>" in logon.files()[tmp_path / "services" / "blendstead-worker.xml"]
     elif platform == "linux":
         env, unit = files.values()
-        assert 'BLENDFARM_TOKEN="t0k%en"' in env
-        assert 'ExecStart=/opt/bf/blendfarm-worker --name "gpu box"' in unit and "Restart=always" in unit
+        assert 'BLENDSTEAD_TOKEN="t0k%en"' in env
+        assert 'ExecStart=/opt/bf/blendstead-worker --name "gpu box"' in unit and "Restart=always" in unit
         assert str(tmp_path / "home" / ".config" / "systemd" / "user") in str(list(files)[1])
     else:
         plist = plistlib.loads(next(iter(files.values())).encode())
         assert plist["ProgramArguments"][-1] == "gpu box" and plist["RunAtLoad"]
-        assert plist["EnvironmentVariables"]["BLENDFARM_TOKEN"] == "t0k%en"
+        assert plist["EnvironmentVariables"]["BLENDSTEAD_TOKEN"] == "t0k%en"
 
 
 def test_service_env_needs_a_worker_token(monkeypatch):
-    for k in [k for k in os.environ if k.startswith("BLENDFARM_")]:
+    for k in [k for k in os.environ if k.startswith("BLENDSTEAD_")]:
         monkeypatch.delenv(k)
     with pytest.raises(service.ServiceError, match="token"):
         service.service_env("worker", None, {})
-    monkeypatch.setenv("BLENDFARM_RETENTION_DAYS", "30")
-    assert service.service_env("worker", "tok", {}) == {"BLENDFARM_RETENTION_DAYS": "30", "BLENDFARM_TOKEN": "tok"}
-    assert "BLENDFARM_TOKEN" not in service.service_env("coordinator", "tok", {})
+    monkeypatch.setenv("BLENDSTEAD_RETENTION_DAYS", "30")
+    assert service.service_env("worker", "tok", {}) == {"BLENDSTEAD_RETENTION_DAYS": "30", "BLENDSTEAD_TOKEN": "tok"}
+    assert "BLENDSTEAD_TOKEN" not in service.service_env("coordinator", "tok", {})
 
 
 def test_cli_service_print_hides_token(monkeypatch):
-    monkeypatch.setenv("BLENDFARM_TOKEN", "super-secret-token")
+    monkeypatch.setenv("BLENDSTEAD_TOKEN", "super-secret-token")
     out = CliRunner().invoke(cli.app, ["service", "install", "worker", "--print", "--", "--name", "box"])
     assert out.exit_code == 0, out.output
     assert "super-secret-token" not in out.output and "<token>" in out.output and "box" in out.output

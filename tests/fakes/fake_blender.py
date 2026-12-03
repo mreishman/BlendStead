@@ -71,7 +71,7 @@ def main():
         spec = json.loads(Path(after(script_args, "--spec")).read_text())
         assert all(Path(f).is_file() for f in spec["frames"]), "frames missing"
         Path(after(script_args, "--out")).write_bytes(b"ftypmp42 fake video of %d frames" % len(spec["frames"]))
-        print(f"BLENDFARM encoded {len(spec['frames'])} frames")
+        print(f"BLENDSTEAD encoded {len(spec['frames'])} frames")
         return 0
 
     blend = blender_args[blender_args.index("-b") + 2]
@@ -109,7 +109,7 @@ def main():
     fmt = settings.get("output_format", "PNG")
     ext = {"PNG": ".png", "OPEN_EXR": ".exr", "JPEG": ".jpg", "TIFF": ".tif", "WEBP": ".webp"}.get(fmt, ".png")
     scene = after(blender_args, "-S") if "-S" in blender_args else "Scene"
-    print(f"BLENDFARM scene={scene!r} engine=CYCLES device=CPU format={fmt} image={settings.get('image')}")
+    print(f"BLENDSTEAD scene={scene!r} engine=CYCLES device=CPU format={fmt} image={settings.get('image')}")
     pattern = after(blender_args, "-o")
     fail_at = os.environ.get("FAKE_BLENDER_FAIL_FRAME")
     tile = settings.get("tile")

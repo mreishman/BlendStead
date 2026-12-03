@@ -6,16 +6,16 @@ import zipfile
 
 import pytest
 
-from blendfarm_core.client import FarmAPIError, FarmClient
-from blendfarm_core.schemas import (
+from blendstead_core.client import FarmAPIError, FarmClient
+from blendstead_core.schemas import (
     JobCreate,
     JobStatus,
     ProbeResult,
     ProjectStatus,
     WorkerCapabilities,
 )
-from blendfarm_worker.agent import WorkerAgent
-from blendfarm_worker.config import WorkerConfig
+from blendstead_worker.agent import WorkerAgent
+from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities, fake_blend
 
 
@@ -240,7 +240,7 @@ def test_only_owner_can_report(client, make_agent, tmp_path):
     agent, job = ready_job(client, make_agent, tmp_path, frame_start=1, frame_end=1)
     a = client.claim(agent.worker_id, wait_s=0)
     other = make_agent("box-2")
-    from blendfarm_core.schemas import TaskFail
+    from blendstead_core.schemas import TaskFail
 
     with pytest.raises(FarmAPIError) as exc:
         client.fail_task(a.task.id, TaskFail(worker_id=other.worker_id, error="nope"))
@@ -264,7 +264,7 @@ def test_worker_without_matching_build_gets_nothing(client, make_agent, tmp_path
 
 
 def test_drained_worker_gets_nothing(client, make_agent, tmp_path):
-    from blendfarm_core.schemas import WorkerUpdate
+    from blendstead_core.schemas import WorkerUpdate
 
     agent, job = ready_job(client, make_agent, tmp_path, frame_start=1, frame_end=1)
     client.update_worker(agent.worker_id, WorkerUpdate(draining=True))

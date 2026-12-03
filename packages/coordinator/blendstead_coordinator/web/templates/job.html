@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ job.name }} · BlendStead{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/">Jobs</a></p>
+<section data-fragment="/ui/jobs/{{ job.id }}" data-events="job task worker" data-job="{{ job.id }}">
+  {% include "_job.html" %}
+</section>
+{% endblock %}
