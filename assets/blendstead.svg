@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>BlendStead</title>
+<clipPath id="roof"><path d="M32 7 48 15 57 30H7L16 15Z"/></clipPath>
+<rect width="64" height="64" rx="13" fill="#1f2328"/>
+<path clip-path="url(#roof)" fill="#86b98f" d="M0 0H24V30H0ZM26 0H38V30H26ZM40 0H64V30H40Z"/>
+<path fill="#86b98f" d="M12 32H24V43H12ZM26 32H38V43H26ZM12 45H24V56H12Z"/>
+<path fill="#67a6d8" d="M40 32H52V43H40Z"/>
+<path fill="#59626d" d="M26 45H38V56H26ZM40 45H52V56H40Z"/>
+</svg>

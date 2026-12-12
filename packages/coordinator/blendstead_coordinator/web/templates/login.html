@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Log in · BlendStead</title>
   <link rel="stylesheet" href="/static/app.css?v={{ version }}">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon.svg?v={{ version }}" type="image/svg+xml">
 </head>
 <body class="login-page">
   <main class="login">
+    <img class="login-icon" src="/static/favicon.svg?v={{ version }}" alt="" width="72" height="72">
     <h1>BlendStead</h1>
     <p>Paste the farm token to open the dashboard. The coordinator prints it at start-up, or run <code>blendstead-coordinator --show-token</code>.</p>
     <form method="post" action="/login">

@@ -1,3 +1,5 @@
+<img src="assets/blendstead.svg" alt="" width="96" height="96">
+
 # BlendStead
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
