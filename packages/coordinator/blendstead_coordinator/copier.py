@@ -11,7 +11,6 @@ complete, so a half-copied frame never looks finished.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import shutil
 import threading
@@ -22,6 +21,7 @@ from pathlib import Path
 
 from sqlmodel import Session, select
 
+from blendstead_core.paths import replace_path
 from blendstead_core.schemas import CopySettings, scene_folder
 
 from .config import Settings
@@ -132,7 +132,7 @@ class Copier:
             try:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, tmp)
-                os.replace(tmp, dest)
+                replace_path(tmp, dest, timeout_s=5)
             except OSError as exc:
                 try:
                     tmp.unlink(missing_ok=True)

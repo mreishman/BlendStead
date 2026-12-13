@@ -8,6 +8,8 @@ from pathlib import Path
 
 import httpx
 
+from .paths import replace_path
+
 CHUNK = 1024 * 1024
 
 ProgressFn = Callable[[int, int | None], None]  # (bytes done, total or None)
@@ -69,5 +71,5 @@ def download(
         if actual.lower() != sha256.lower():
             part.unlink(missing_ok=True)
             raise ChecksumError(f"SHA-256 mismatch for {url}: expected {sha256}, got {actual}")
-    part.replace(dest)
+    replace_path(part, dest)
     return dest

@@ -12,6 +12,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import ValidationError
 from sqlmodel import Session, select
 
+from blendstead_core.paths import replace_path
 from blendstead_core.schemas import (
     Inspection,
     OutputInfo,
@@ -95,7 +96,7 @@ async def upload_output(
             await run_in_threadpool(f.write, block)
     finally:
         await run_in_threadpool(f.close)
-    tmp.replace(dest)
+    await run_in_threadpool(replace_path, tmp, dest)
     thumb_rel = f"{task.job_id}/thumbs/{folder}/{filename}.jpg" if folder else f"{task.job_id}/thumbs/{filename}.jpg"
     has_thumb = await run_in_threadpool(make_thumbnail, dest, settings(request).results_dir / thumb_rel)
 

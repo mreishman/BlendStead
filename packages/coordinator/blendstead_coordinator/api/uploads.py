@@ -14,6 +14,7 @@ from sqlmodel import Session, delete, select
 
 from blendstead_core.blendheader import BlendHeaderError, read_header, read_header_from
 from blendstead_core.download import sha256_file
+from blendstead_core.paths import replace_path
 from blendstead_core.safezip import UnsafeArchiveError, check_members, pick_main_blend
 from blendstead_core.schemas import ProjectInfo, UploadComplete, UploadCreate, UploadInfo
 
@@ -149,7 +150,7 @@ def complete_upload(
 
     dest = settings(request).projects_dir / sha / stored
     dest.parent.mkdir(parents=True, exist_ok=True)
-    part.replace(dest)
+    replace_path(part, dest)
     t = now(request)
     project = Project(
         id=uuid.uuid4().hex,

@@ -17,7 +17,7 @@ import httpx
 from blendstead_core.client import FarmAPIError, FarmClient
 from blendstead_core.download import ChecksumError, download
 from blendstead_core.net import USER_AGENT, is_allowed_blender_url, ssl_context
-from blendstead_core.paths import long_path
+from blendstead_core.paths import long_path, replace_path
 from blendstead_core.safezip import safe_extract
 
 log = logging.getLogger("blendstead.blender")
@@ -128,7 +128,7 @@ class BlenderManager:
         rel = exe.relative_to(tmp).as_posix()
         (tmp / MARKER).write_text(rel + "\n", encoding="utf-8")
         shutil.rmtree(long_path(final), ignore_errors=True)  # an unfinished earlier attempt
-        tmp.replace(final)
+        replace_path(tmp, final)
         archive.unlink(missing_ok=True)
         log.info("Blender %s ready", version)
         return [str(final / rel)]

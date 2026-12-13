@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
 
 
@@ -36,3 +37,23 @@ def long_path(path: Path | str) -> str:
     if text.startswith("\\\\"):  # \\server\share\... becomes \\?\UNC\server\share\...
         return prefix + "UNC\\" + text[2:]
     return prefix + text
+
+
+def replace_path(src: Path, dest: Path, *, timeout_s: float = 30.0) -> None:
+    """Move ``src`` over ``dest``, waiting out short Windows file locks.
+
+    Antivirus scanners and the search indexer open files just after they are
+    written, and Windows refuses to rename a file, or a folder holding one,
+    until they let go. Elsewhere a refusal is a real one and raises at once.
+    """
+    deadline = time.monotonic() + timeout_s
+    delay = 0.05
+    while True:
+        try:
+            os.replace(src, dest)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() >= deadline:
+                raise
+        time.sleep(delay)
+        delay = min(delay * 2, 1.0)
