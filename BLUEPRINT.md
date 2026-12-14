@@ -539,6 +539,7 @@ blendstead/
 | **4. Tiles + speed** | Tile split with overlap margins, per-tile denoise, merge task (OpenImageIO), odd-resolution tests, Blender pre-fetch, LAN peer cache, cache-affinity scheduling, adaptive chunk size | A 4×4 Cycles still renders across workers with no seams |
 | **5. AI + notifications** | MCP server (tools, resources, prompts, `get_preview` image), CLI, webhooks (ntfy, Discord, generic), browser notifications, MP4 post-process | Claude Code can submit, watch, inspect a preview and download a render on its own |
 | **6. Add-on + polish** ✅ | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
+| **7. Device control** | Per-job Cycles device in `RenderSettings`: Auto (today's behaviour: first working GPU backend, else CPU), CPU only, GPU only, or a list of allowed backends (OPTIX, CUDA, HIP, METAL, ONEAPI). `task_setup` follows it instead of always overriding `scene.cycles.device`. `_can_run` in the scheduler skips workers without a matching probed device. Option to keep a tiled still on one device type so CPU and GPU noise can't cause seams. Shown in the dashboard, CLI, MCP and add-on submit forms | A Cycles job set to GPU only skips CPU-only workers, a CPU-only job renders on the CPU of GPU machines, and Auto still mixes both |
 
 The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
 
@@ -557,7 +558,7 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 
 | Risk | Mitigation |
 |---|---|
-| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Option to pin a job to one OS or backend. Tiled stills can be limited to one backend |
+| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Option to pin a job to one OS or backend (device part planned in phase 7). Tiled stills can be limited to one backend |
 | blender.org directory layout or header format changes | One manifest scraper on the coordinator; header parser handles both formats and fails clearly; manual override URL |
 | EEVEE headless on Linux | Capability probe, `xvfb-run` fallback, scheduler skips workers that fail the probe |
 | Large projects (tens of GB) moving over the LAN | Projects cached by hash on workers; Range resume; optional shared drive later |
