@@ -541,6 +541,7 @@ blendstead/
 | **6. Add-on + polish** ✅ | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
 | **7. Device control** | Per-job Cycles device in `RenderSettings`: Auto (today's behaviour: first working GPU backend, else CPU), CPU only, GPU only, or a list of allowed backends (OPTIX, CUDA, HIP, METAL, ONEAPI). `task_setup` follows it instead of always overriding `scene.cycles.device`. `_can_run` in the scheduler skips workers without a matching probed device. Option to keep a tiled still on one device type so CPU and GPU noise can't cause seams. Shown in the dashboard, CLI, MCP and add-on submit forms | A Cycles job set to GPU only skips CPU-only workers, a CPU-only job renders on the CPU of GPU machines, and Auto still mixes both |
 | **8. Job priority and queue order** | Set priority in the dashboard submission form and edit it directly in the job list for queued, running or paused jobs. Offer Low, Normal (default), High and Urgent presets. Support drag-and-drop queue reordering and save changes through the coordinator API. | Raising a job to Urgent or dragging it to the top gives it the next eligible render assignment. Workers finish frames or chunks already in progress without interruption. The new order survives a dashboard refresh. |
+| **9. GitHub Actions and package releases** | Automate cross-platform tests, builds and installation checks for every distribution in §15. Publish the tested artifacts from approved version tags. | A pull request produces downloadable builds without publishing. A failed check blocks release. An approved tag publishes all packages and checksums for the same version. |
 
 The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
 
@@ -552,6 +553,13 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 - **Integration**: coordinator plus a fake worker (no Blender) driving the full API lifecycle; webhook signing; SSE.
 - **E2E**: real Blender on Linux CI. Render a 3-frame Cycles scene at 32×32 and a 2×2 tiled still, then compare the stitched image to a whole render (PSNR above a threshold).
 - **Manual matrix** before each release: Windows NVIDIA, Linux AMD or NVIDIA, macOS Apple Silicon. Cycles GPU, Cycles CPU, EEVEE.
+
+### Phase 9 — GitHub Actions pipeline
+
+1. **Test** every pull request, push to `main` and release tag (`vX.Y.Z`). Install from `uv.lock`, run unit and integration tests on Windows, macOS and Linux, and run the real Blender E2E suite on Linux.
+2. **Build** wheels and source distributions for core, coordinator, worker, CLI and MCP. Build and validate the Blender extension ZIP. Produce standalone application bundles for the coordinator, worker, CLI and MCP as portable archives and native installers (Windows MSI, macOS PKG, Linux DEB and RPM).
+3. **Verify** each format in a clean environment on its target platform. Check imports, command startup, coordinator and worker registration, and extension loading in Blender. Save the builds, SHA-256 checksums and test reports as workflow artifacts.
+4. **Publish** only after all checks pass, the tag matches package and extension versions, and a maintainer approves the manual hardware results. Use PyPI trusted publishing for wheels and source distributions. Attach all tested builds and checksums to a GitHub Release without rebuilding. Keep publishing permissions confined to release jobs.
 
 ---
 
