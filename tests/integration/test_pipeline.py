@@ -219,6 +219,19 @@ def test_lease_expiry_requeues_then_fails(client, make_agent, tmp_path, app, clo
     assert client.get_job(job.id).status is JobStatus.FAILED
 
 
+def test_lease_expiry_does_not_block_worker_from_job(client, make_agent, tmp_path, app, clock):
+    # A worker that goes quiet twice (sleep, network) may still take the job's work.
+    agent, job = ready_job(client, make_agent, tmp_path, frame_start=1, frame_end=2, max_attempts=3)
+    for _ in range(2):
+        assert client.claim(agent.worker_id, wait_s=0) is not None
+        clock.advance(61)
+        assert app.state.sweep_once() == 1
+    a = client.claim(agent.worker_id, wait_s=0)
+    assert a is not None and a.task.attempts == 3
+    agent.run_task(a)
+    assert client.get_job(job.id).status is JobStatus.DONE
+
+
 def test_heartbeat_renews_lease_and_cancels_stale_task(http, auth, client, make_agent, tmp_path, app, clock):
     agent, job = ready_job(client, make_agent, tmp_path, frame_start=1, frame_end=1)
     a = client.claim(agent.worker_id, wait_s=0)

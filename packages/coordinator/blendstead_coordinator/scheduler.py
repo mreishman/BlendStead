@@ -370,7 +370,13 @@ def frames_present(session: Session, job_id: str, frames: list[int], scene: str 
 
 
 def sweep(session: Session, now: float) -> int:
-    """Requeue (or fail) tasks whose lease ran out. Returns how many were affected."""
+    """Requeue (or fail) tasks whose lease ran out. Returns how many were affected.
+
+    A lapsed lease means the worker went quiet (asleep, off the network, agent
+    killed), not that the job broke it, so it does not count towards blocking the
+    worker from the job; the task's attempt limit still stops a chunk that keeps
+    taking machines down.
+    """
     expired = session.exec(
         select(Task).where(
             Task.status == TaskStatus.RUNNING.value,
@@ -378,7 +384,8 @@ def sweep(session: Session, now: float) -> int:
         )
     ).all()
     for task in expired:
-        fail_task(session, task, "lease expired: worker stopped responding", now)
+        fail_task(session, task, "lease expired: worker stopped responding", now,
+                  count_against_worker=False)
     if expired:
         session.commit()
     return len(expired)
