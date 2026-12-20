@@ -542,6 +542,15 @@ blendstead/
 | **7. Device control** | Per-job Cycles device in `RenderSettings`: Auto (today's behaviour: first working GPU backend, else CPU), CPU only, GPU only, or a list of allowed backends (OPTIX, CUDA, HIP, METAL, ONEAPI). `task_setup` follows it instead of always overriding `scene.cycles.device`. `_can_run` in the scheduler skips workers without a matching probed device. Option to keep a tiled still on one device type so CPU and GPU noise can't cause seams. Shown in the dashboard, CLI, MCP and add-on submit forms | A Cycles job set to GPU only skips CPU-only workers, a CPU-only job renders on the CPU of GPU machines, and Auto still mixes both |
 | **8. Job priority and queue order** | Set priority in the dashboard submission form and edit it directly in the job list for queued, running or paused jobs. Offer Low, Normal (default), High and Urgent presets. Support drag-and-drop queue reordering and save changes through the coordinator API. | Raising a job to Urgent or dragging it to the top gives it the next eligible render assignment. Workers finish frames or chunks already in progress without interruption. The new order survives a dashboard refresh. |
 | **9. GitHub Actions and package releases** | Automate cross-platform tests, builds and installation checks for every distribution in §15. Publish the tested artifacts from approved version tags. | A pull request produces downloadable builds without publishing. A failed check blocks release. An approved tag publishes all packages and checksums for the same version. |
+| **10. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
+| **11. Per-job operating system** | Add a worker OS selector to the dashboard, Blender add-on, CLI, API and MCP. Offer Any OS (default for new and existing jobs), Windows only, macOS only and Linux only. Enforce the selection alongside device requirements for every task and retry. | A Windows-only job waits while only macOS and Linux workers are available. The dashboard explains why it is queued. Rendering starts when an eligible Windows worker becomes available. Test the same behavior for each OS. |
+
+### Phase 10 — Workers page details
+
+- **Relative speed** — Run an on-demand benchmark with the same scene, settings, engine and Blender version on selected workers. Divide the farm median render time by each worker's median time, or select a reference worker. Show the baseline, actual device and backend, run count and last run date. Keep benchmark results separate from live job statistics.
+- **Render history** — Filter by job, scene and time range (last hour, day or week). Show completed frames, frames per active render hour, median and 95th percentile frame times, and each worker's share of completed frames. Track tiles separately. Plot throughput over time and separate setup and transfer time from rendering.
+- **Live resources** — Show the current job and frame or tile, elapsed time, CPU and GPU utilization, RAM and VRAM usage, and last heartbeat. Mark unavailable or stale readings explicitly.
+- **Reliability** — Show online time, percentage of online time spent rendering, failed attempts out of total attempts, retries and the latest error with a link to the affected job.
 
 The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
 
@@ -567,7 +576,7 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 
 | Risk | Mitigation |
 |---|---|
-| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Option to pin a job to one OS or backend (device part planned in phase 7). Tiled stills can be limited to one backend |
+| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Pin a job to one backend (phase 7), one OS (phase 11), or both. Tiled stills can be limited to one backend |
 | blender.org directory layout or header format changes | One manifest scraper on the coordinator; header parser handles both formats and fails clearly; manual override URL |
 | EEVEE headless on Linux | Capability probe, `xvfb-run` fallback, scheduler skips workers that fail the probe |
 | Large projects (tens of GB) moving over the LAN | Projects cached by hash on workers; Range resume; optional shared drive later |
