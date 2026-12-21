@@ -51,6 +51,12 @@ On each worker machine (or the same machine):
 uv run blendstead-worker --token <token>
 ```
 
+If the worker runs on the coordinator machine, you can use the local coordinator's token directly:
+
+```powershell
+uv run blendstead-worker --token "$(uv run blendstead-coordinator --show-token)"
+```
+
 The worker finds the coordinator on the LAN by itself (mDNS). If it can't, for example on a network that blocks multicast, give the address with `--coordinator http://<coordinator-ip>:8420`. `BLENDSTEAD_URL` and `BLENDSTEAD_TOKEN` environment variables work in place of the flags, and `--blender-dir` chooses where Blender builds are kept. Allow port 8420 through the coordinator's firewall. Workers only make outgoing connections. The coordinator's `--no-mdns` turns advertising off.
 
 Open the dashboard at `http://<coordinator>:8420/` and log in with the token.
