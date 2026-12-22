@@ -201,7 +201,7 @@ A worker can take a task only if all of these hold:
 - It has enough free disk space for the project, the Blender build and the outputs.
 - It is enabled, not draining, and not blocked for this job (blocked after 2 failures on that job).
 
-Priority: job priority (higher first), then job submit time (earlier first), then task index. Prefer workers that already have the project and the Blender version cached (cache-affinity score).
+Priority: job priority (higher first), then the order set by hand in the dashboard, then jobs whose project and Blender version the worker already has cached (cache-affinity score), then job submit time (earlier first), then task index.
 
 ### 6.2 Leases, retries and failure
 - Lease length: 60 s, renewed by each heartbeat. A missed lease → task goes back to `QUEUED`, `attempts += 1`.
@@ -319,6 +319,7 @@ events(id, ts, type, job_id, task_id, worker_id, payload_json)   -- audit and SS
 | GET | `/jobs` | List jobs (`?status=&limit=`) |
 | GET | `/jobs/{id}` | Job detail plus task summary |
 | POST | `/jobs/{id}/pause` · `/resume` · `/cancel` · `/retry-failed` | Control |
+| PATCH | `/jobs/{id}` | Change an unfinished job's `priority`, or move it `before` or `after` another job |
 | DELETE | `/jobs/{id}` | Delete the job and its files |
 | GET | `/jobs/{id}/outputs` | List output files |
 | GET | `/jobs/{id}/outputs/{output_id}` | Download one file |
@@ -541,7 +542,7 @@ blendstead/
 | **5. AI + notifications** | MCP server (tools, resources, prompts, `get_preview` image), CLI, webhooks (ntfy, Discord, generic), browser notifications, MP4 post-process | Claude Code can submit, watch, inspect a preview and download a render on its own |
 | **6. Add-on + polish** ✅ | Blender extension submitter (pack, upload, status, download), service installers per OS, retention and storage limits, optional HTTPS, docs | Submit from Blender with one click; workers start at boot |
 | **7. Device control** | Per-job Cycles device in `RenderSettings`: Auto (today's behaviour: first working GPU backend, else CPU), CPU only, GPU only, or a list of allowed backends (OPTIX, CUDA, HIP, METAL, ONEAPI). `task_setup` follows it instead of always overriding `scene.cycles.device`. `_can_run` in the scheduler skips workers without a matching probed device. Option to keep a tiled still on one device type so CPU and GPU noise can't cause seams. Shown in the dashboard, CLI, MCP and add-on submit forms | A Cycles job set to GPU only skips CPU-only workers, a CPU-only job renders on the CPU of GPU machines, and Auto still mixes both |
-| **8. Job priority and queue order** | Set priority in the dashboard submission form and edit it directly in the job list for queued, running or paused jobs. Offer Low, Normal (default), High and Urgent presets. Support drag-and-drop queue reordering and save changes through the coordinator API. | Raising a job to Urgent or dragging it to the top gives it the next eligible render assignment. Workers finish frames or chunks already in progress without interruption. The new order survives a dashboard refresh. |
+| **8. Job priority and queue order** ✅ | Set priority in the dashboard submission form and edit it directly in the job list for queued, running or paused jobs. Offer Low, Normal (default), High and Urgent presets. Support drag-and-drop queue reordering and save changes through the coordinator API. | Raising a job to Urgent or dragging it to the top gives it the next eligible render assignment. Workers finish frames or chunks already in progress without interruption. The new order survives a dashboard refresh. |
 | **9. GitHub Actions and package releases** | Automate cross-platform tests, builds and installation checks for every distribution in §15. Publish the tested artifacts from approved version tags. | A pull request produces downloadable builds without publishing. A failed check blocks release. An approved tag publishes all packages and checksums for the same version. |
 | **10. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
 | **11. Per-job operating system** | Add a worker OS selector to the dashboard, Blender add-on, CLI, API and MCP. Offer Any OS (default for new and existing jobs), Windows only, macOS only and Linux only. Enforce the selection alongside device requirements for every task and retry. | A Windows-only job waits while only macOS and Linux workers are available. The dashboard explains why it is queued. Rendering starts when an eligible Windows worker becomes available. Test the same behavior for each OS. |

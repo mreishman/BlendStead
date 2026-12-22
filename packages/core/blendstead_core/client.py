@@ -19,6 +19,7 @@ from .schemas import (
     JobCreate,
     JobInfo,
     JobStatus,
+    JobUpdate,
     OutputInfo,
     ProjectInfo,
     ProjectStatus,
@@ -212,6 +213,12 @@ class FarmClient:
         if status:
             params["status"] = status.value
         return [JobInfo.model_validate(j) for j in self._request("GET", "/api/jobs", params=params)]
+
+    def update_job(self, job_id: str, update: JobUpdate) -> JobInfo:
+        """Change an unfinished job's priority or place in the queue."""
+        return JobInfo.model_validate(
+            self._request("PATCH", f"/api/jobs/{job_id}", json=update.model_dump(exclude_none=True))
+        )
 
     def list_tasks(self, job_id: str) -> list[TaskInfo]:
         return [TaskInfo.model_validate(t) for t in self._request("GET", f"/api/jobs/{job_id}/tasks")]

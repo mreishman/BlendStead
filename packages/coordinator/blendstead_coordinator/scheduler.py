@@ -31,6 +31,7 @@ log = logging.getLogger("blendstead.scheduler")
 # A worker that fails this many tasks of one job gets no more tasks from it.
 BLOCK_AFTER_FAILURES = 2
 ACTIVE_JOB = (JobStatus.QUEUED.value, JobStatus.RUNNING.value)
+IN_QUEUE = (*ACTIVE_JOB, JobStatus.PAUSED.value)
 
 
 def new_task(
@@ -144,14 +145,17 @@ def claim_next(
         )
 
     # Inspect tasks first (they are quick and unblock submitting), then job
-    # priority, then oldest job, then frame order.
+    # priority, then the order set by hand, then work this worker is ready for,
+    # then oldest job, then frame order. queue_order() lists jobs the same way.
     rows = sorted(
         rows,
         key=lambda r: (
             r[0].kind != TaskKind.INSPECT.value,
             -(r[1].priority if r[1] else 0),
+            r[1].queue_rank if r[1] else 0,
             -affinity(r[0]),
             r[1].created_at if r[1] else r[0].created_at,
+            r[0].job_id or "",
             r[0].index,
         ),
     )
@@ -442,6 +446,42 @@ def turn_off_due(session: Session, now: float) -> int:
     return len(due)
 
 
+# --------------------------------------------------------------------------- queue order
+
+
+def queue_order(session: Session) -> list[Job]:
+    """Unfinished jobs, next to render first (paused jobs keep their place)."""
+    return list(session.exec(
+        select(Job).where(Job.status.in_(IN_QUEUE))  # type: ignore[attr-defined]
+        .order_by(Job.priority.desc(), Job.queue_rank, Job.created_at, Job.id)  # type: ignore[attr-defined]
+    ))
+
+
+def set_priority(session: Session, job: Job, priority: int) -> None:
+    """Running chunks are not interrupted; the next assignment follows the new order."""
+    if job.priority != priority:
+        job.priority = priority
+        job.queue_rank = 0  # its place by hand was among jobs of the old priority
+        session.add(job)
+
+
+def move_job(session: Session, job: Job, anchor: Job, *, after: bool) -> None:
+    """Put ``job`` right before or after ``anchor``, at the anchor's priority.
+
+    Only jobs down to the lowest hand-placed one get a rank. The rest, and jobs
+    submitted later, stay behind them in the usual order.
+    """
+    group = [j for j in queue_order(session) if j.priority == anchor.priority and j.id != job.id]
+    placed = [j.id for j in group if j.queue_rank < 0]
+    at = [j.id for j in group].index(anchor.id) + after
+    group.insert(at, job)
+    job.priority = anchor.priority
+    count = 1 + max(i for i, j in enumerate(group) if j is job or j.id in placed)
+    for i, j in enumerate(group[:count]):
+        j.queue_rank = i - count
+        session.add(j)
+
+
 # --------------------------------------------------------------------------- job control
 
 
@@ -502,6 +542,8 @@ def retry_failed(session: Session, job: Job, now: float) -> int:
         session.add(task)
     session.exec(delete(JobWorkerFailure).where(JobWorkerFailure.job_id == job.id))  # type: ignore[call-overload]
     if tasks:
+        if job.status not in IN_QUEUE:
+            job.queue_rank = 0  # back in the queue: its old place by hand is out of date
         job.status = JobStatus.QUEUED.value
         job.error = None
         job.finished_at = None

@@ -34,6 +34,12 @@
       <label for="f-name">Job name</label>
       <input id="f-name" name="name" value="{{ project.filename.rsplit('.', 1)[0] }}">
     </div>
+    <div class="field small">
+      <label for="f-priority">Priority</label>
+      <select id="f-priority" name="priority">
+        {% for label, value in priorities.items() %}<option value="{{ value }}"{% if value == 0 %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
   </div>
   {% if insp.scene_details | length > 1 %}
   <fieldset class="scene-choice" id="scene-choice">
