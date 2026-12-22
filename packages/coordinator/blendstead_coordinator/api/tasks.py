@@ -69,9 +69,13 @@ async def upload_output(
     worker_id: str = Query(),
     session: Session = Depends(get_session),
 ) -> OutputInfo:
-    task = _owned_running(session, task_id, worker_id)
-    if task.kind == TaskKind.INSPECT.value or not task.job_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "inspect tasks have no outputs")
+    def load_task():
+        task = _owned_running(session, task_id, worker_id)
+        if task.kind == TaskKind.INSPECT.value or not task.job_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "inspect tasks have no outputs")
+        return task, session.get(Job, task.job_id)
+
+    task, job = await run_in_threadpool(load_task)
     if not OUTPUT_NAME_RE.match(filename):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid output file name")
     payload = TaskPayload.model_validate_json(task.payload_json) if task.payload_json else None
@@ -82,11 +86,10 @@ async def upload_output(
     out_kind = "tile" if is_tile else "video" if is_video else "frame"
 
     scene = task_scene(task)
-    job = session.get(Job, task.job_id)
     folder = next((s.folder for s in job_scenes(job) if s.name == scene), None) if job else None
     rel = f"{task.job_id}/frames/{folder}/{filename}" if folder else f"{task.job_id}/frames/{filename}"
     dest = settings(request).results_dir / rel
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    await run_in_threadpool(dest.parent.mkdir, parents=True, exist_ok=True)
     tmp = dest.with_name(f".{filename}.{uuid.uuid4().hex}.tmp")
     size = 0
     f = await run_in_threadpool(open, tmp, "wb")
@@ -100,26 +103,29 @@ async def upload_output(
     thumb_rel = f"{task.job_id}/thumbs/{folder}/{filename}.jpg" if folder else f"{task.job_id}/thumbs/{filename}.jpg"
     has_thumb = await run_in_threadpool(make_thumbnail, dest, settings(request).results_dir / thumb_rel)
 
-    # Re-uploading a frame (e.g. after a retry) replaces the earlier record.
-    out = session.exec(
-        select(Output).where(Output.job_id == task.job_id, Output.path == rel)
-    ).first()
-    if out is None:
-        out = Output(
-            id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
-            filename=filename, path=rel, size=size, kind=out_kind, scene=scene,
-            created_at=now(request),
-        )
-    else:
-        out.task_id, out.size, out.created_at = task.id, size, now(request)
-    out.thumb_path = thumb_rel if has_thumb else None
-    out.copied_at = None
-    session.add(out)
-    session.commit()
-    session.refresh(out)
-    if job and job.copy_dir and out_kind in ("frame", "video"):
-        request.app.state.copier.submit(out.id)
-    return output_info(out)
+    def record_output() -> OutputInfo:
+        # Re-uploading a frame (e.g. after a retry) replaces the earlier record.
+        out = session.exec(
+            select(Output).where(Output.job_id == task.job_id, Output.path == rel)
+        ).first()
+        if out is None:
+            out = Output(
+                id=uuid.uuid4().hex, job_id=task.job_id, task_id=task.id, frame=frame,
+                filename=filename, path=rel, size=size, kind=out_kind, scene=scene,
+                created_at=now(request),
+            )
+        else:
+            out.task_id, out.size, out.created_at = task.id, size, now(request)
+        out.thumb_path = thumb_rel if has_thumb else None
+        out.copied_at = None
+        session.add(out)
+        session.commit()
+        session.refresh(out)
+        if job and job.copy_dir and out_kind in ("frame", "video"):
+            request.app.state.copier.submit(out.id)
+        return output_info(out)
+
+    return await run_in_threadpool(record_output)
 
 
 @router.post("/{task_id}/complete", response_model=TaskInfo)

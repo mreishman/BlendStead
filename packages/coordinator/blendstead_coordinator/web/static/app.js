@@ -8,20 +8,34 @@ const CHUNK_RETRIES = 3;
 const pending = new Map();
 
 function schedule(el, delay = 400) {
-  if (pending.has(el)) return;
-  pending.set(el, setTimeout(() => { pending.delete(el); refresh(el); }, delay));
+  const current = pending.get(el);
+  if (current) {
+    if (current.inFlight) current.refreshAgain = true;
+    return;
+  }
+  const state = { inFlight: false, refreshAgain: false };
+  pending.set(el, state);
+  setTimeout(async () => {
+    state.inFlight = true;
+    try {
+      await refresh(el);
+    } finally {
+      pending.delete(el);
+      if (state.refreshAgain) schedule(el);
+    }
+  }, delay);
 }
 
 async function refresh(el) {
   if (el.dataset.stopWhenReady !== undefined && el.querySelector('[data-ready="yes"]')) return;
-  let resp;
+  let html;
   try {
-    resp = await fetch(el.dataset.fragment, { headers: { "X-Fragment": "1" } });
+    const resp = await fetch(el.dataset.fragment, { headers: { "X-Fragment": "1" } });
+    if (resp.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname); return; }
+    if (resp.status === 404 && el.dataset.job) { location.href = "/"; return; }
+    if (!resp.ok) return;
+    html = await resp.text();
   } catch { return; }
-  if (resp.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname); return; }
-  if (resp.status === 404 && el.dataset.job) { location.href = "/"; return; }
-  if (!resp.ok) return;
-  const html = await resp.text();
   if (html === el._last) return;
   // Thumbnails already on screen should not replay their "develop" animation.
   const seen = new Set([...el.querySelectorAll("img")].map((img) => img.getAttribute("src")));
