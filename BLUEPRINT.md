@@ -95,7 +95,7 @@
   - **Job settings**: frame range, chunk size, tile grid, samples override, output format, device preference, priority, Blender version override.
   - **Jobs**: live list with progress bars (SSE), ETA, and pause, resume, cancel, retry-failed, delete.
   - **Job detail**: task grid with a colour per frame or tile, thumbnail previews, per-task logs, a "download" menu.
-  - **Workers**: online status, hardware, current task, cached Blender versions, enable/disable/drain.
+  - **Workers**: online status, hardware, current task, cached Blender versions, enable/disable/drain, daily turn-off time.
   - **Blender versions**: cached versions per worker, pre-fetch a version to all workers, purge.
   - **Settings**: token, webhooks, storage limits, retention.
 - Browser notifications (the Web Notifications API) when a job finishes or fails while the tab is open.
@@ -280,7 +280,8 @@ Read Blender's stdout line by line:
 ```
 workers(id, name, hostname, os, arch, cpu, ram_gb, gpus_json, backends_json,
         caps_json /* probe results */, blender_versions_json, free_disk_gb,
-        status /* online|offline|busy|draining|disabled */, last_seen, enabled)
+        status /* online|offline|busy|draining|disabled */, last_seen, enabled,
+        off_at /* daily turn-off, HH:MM */, off_stop_now, off_next)
 
 projects(id, sha256, filename, kind /* blend|zip */, main_blend, size,
          blender_version_detected, inspection_json, created_at)
@@ -323,7 +324,7 @@ events(id, ts, type, job_id, task_id, worker_id, payload_json)   -- audit and SS
 | GET | `/jobs/{id}/outputs/{output_id}` | Download one file |
 | GET | `/jobs/{id}/download.zip` | Streamed zip of all frames or the final image |
 | GET | `/tasks/{id}` · `/tasks/{id}/log` | Task detail and full log |
-| GET | `/workers` · PATCH `/workers/{id}` | List, enable, disable, drain |
+| GET | `/workers` · PATCH `/workers/{id}` | List, enable, disable, drain, daily turn-off |
 | GET | `/blender/versions` | Known versions (manifest) |
 | POST | `/blender/prefetch` | Tell workers to download a version |
 | GET | `/events` | SSE stream (`job.*`, `task.*`, `worker.*`) |
@@ -401,7 +402,7 @@ Projects must be **self-contained**: all paths relative, with everything packed 
 | `download_results` | `job_id`, `dest_dir`, `what?` (`all`/`final`/`frames:10-20`) | Local paths written |
 | `get_preview` | `job_id`, `frame?` | Thumbnail as an MCP image content block, so the agent can see the render |
 | `list_workers` | – | Workers, status, hardware, cached versions |
-| `set_worker` | `worker_id`, `enabled?`, `drain?` | Updated worker |
+| `set_worker` | `worker_id`, `enabled?`, `drain?`, `off_at?`, `off_stop_now?` | Updated worker |
 | `list_blender_versions` | – | Available and cached versions |
 | `prefetch_blender` | `version` | Started |
 

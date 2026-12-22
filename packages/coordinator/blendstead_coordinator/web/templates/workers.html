@@ -5,6 +5,26 @@
 <section data-fragment="/ui/workers" data-events="worker">
   {% include "_workers.html" %}
 </section>
+<dialog id="off-dialog" class="small-dialog" aria-labelledby="off-title">
+  <header>
+    <h2 id="off-title">Daily turn-off</h2>
+    <button type="button" class="link" data-close-dialog>Close</button>
+  </header>
+  <form id="off-form">
+    <div class="field-row">
+      <div class="field small"><label for="off-at">Turn off every day at</label>
+        <input id="off-at" name="off_at" type="time" required aria-describedby="off-hint"></div>
+    </div>
+    <p class="hint" id="off-hint">Uses the clock of the coordinator's computer. The worker stays off until you turn it on again.</p>
+    <label class="check"><input type="checkbox" name="off_stop_now">
+      Stop a chunk that is still rendering. It goes back in the queue and keeps its finished frames. Unticked, the worker finishes the chunk first.</label>
+    <p class="field-error" id="off-error" role="alert" hidden></p>
+    <div class="row-actions">
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="off-remove">Remove schedule</button>
+    </div>
+  </form>
+</dialog>
 <details class="howto">
   <summary>Add a worker</summary>
   <p>On another machine on this network, install BlendStead and run:</p>

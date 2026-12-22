@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from blendstead_core.client import FarmClient
-from blendstead_core.schemas import WorkerCapabilities, WorkerCommand
+from blendstead_core.schemas import WorkerCapabilities, WorkerCommand, WorkerUpdate
 from blendstead_worker.agent import AuthError, WorkerAgent
 from blendstead_worker.config import WorkerConfig
 from conftest import TOKEN, capabilities
@@ -71,8 +71,38 @@ def test_drain_command_sets_flag(config, http):
     FarmClient("http://testserver", TOKEN, http=http).send_command(
         agent.worker_id, WorkerCommand.DRAIN
     )
-    assert agent.heartbeat() == [WorkerCommand.DRAIN]
+    for _ in range(2):  # it lasts until someone undoes it
+        assert agent.heartbeat() == [WorkerCommand.DRAIN]
+        assert agent.draining
+
+
+def test_claims_again_after_drain_is_undone(config, http):
+    farm = FarmClient("http://testserver", TOKEN, http=http)
+    agent = make_agent(config, http)
+    agent.claim_wait_s = 0
+    agent.register()
+    farm.update_worker(agent.worker_id, WorkerUpdate(draining=True))
+    agent.heartbeat()
     assert agent.draining
+    farm.update_worker(agent.worker_id, WorkerUpdate(draining=False))
+
+    claims = []
+
+    def claim(worker_id, wait_s):
+        claims.append(worker_id)
+        agent.stopped = True
+
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        __import__("time").sleep(0.01)
+        if len(sleeps) > 300:
+            agent.stopped = True  # give up: it never claimed
+
+    agent.client.claim, agent._sleep = claim, sleep
+    agent.run_forever()
+    assert claims == [agent.worker_id]
 
 
 def test_reregisters_when_coordinator_forgets(config, http):

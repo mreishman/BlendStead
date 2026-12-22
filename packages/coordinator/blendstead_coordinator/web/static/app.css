@@ -240,6 +240,8 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--l
 dialog::backdrop { background: rgba(10, 12, 14, 0.6); }
 dialog header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
 dialog h2 { margin: 0; font-size: 1.1rem; }
+.small-dialog { width: min(30rem, 94vw); }
+.small-dialog form { padding: 1rem; }
 dialog pre { margin: 0; padding: 1rem; overflow: auto; max-height: calc(85vh - 4rem); font-size: 0.8rem; line-height: 1.45; white-space: pre-wrap; }
 .live-indicator { position: fixed; bottom: 1rem; right: 1rem; background: var(--panel); border: 1px solid var(--paused); color: var(--paused); padding: 0.4rem 0.8rem; border-radius: var(--radius); font-size: 0.85rem; }
 

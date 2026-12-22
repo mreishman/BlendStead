@@ -28,6 +28,7 @@ from pydantic import Field
 from blendstead_core.client import FarmAPIError, FarmClient
 from blendstead_core.frames import parse_frame_range
 from blendstead_core.schemas import (
+    OFF_AT_PATTERN,
     JobCreate,
     JobInfo,
     JobStatus,
@@ -427,6 +428,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
                 "gpus": [g.name for g in c.gpus], "cycles_backend": c.backends[0] if c.backends else "CPU",
                 "engines": c.engines if c.probed else "not probed yet", "blender": c.blender_versions,
                 "current_task": w.current_task_id, "progress": w.progress,
+                "off_at": w.off_at, "off_stop_now": w.off_stop_now,
             })
         return result
 
@@ -435,10 +437,18 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         worker_id: str,
         enabled: Annotated[bool | None, Field(description="false: take no work at all.")] = None,
         drain: Annotated[bool | None, Field(description="true: finish the current chunk, then take no more.")] = None,
+        off_at: Annotated[str | None, Field(
+            pattern=OFF_AT_PATTERN,
+            description='Turn the worker off every day at this time, "HH:MM" (24-hour, coordinator\'s '
+                        'clock). It stays off until turned on again. "" removes the schedule.')] = None,
+        off_stop_now: Annotated[bool | None, Field(
+            description="At off_at: true stops a running chunk and requeues it, false lets it finish.")] = None,
     ) -> dict[str, Any]:
-        """Turn a worker on or off, or let it finish its current chunk and stop."""
-        w = await call(farm().update_worker, worker_id, WorkerUpdate(enabled=enabled, draining=drain))
-        return {"worker_id": w.id, "name": w.name, "status": w.status.value}
+        """Turn a worker on or off, let it finish its current chunk and stop, or turn it off daily at a set time."""
+        w = await call(farm().update_worker, worker_id, WorkerUpdate(
+            enabled=enabled, draining=drain, off_at=off_at, off_stop_now=off_stop_now))
+        return {"worker_id": w.id, "name": w.name, "status": w.status.value,
+                "off_at": w.off_at, "off_stop_now": w.off_stop_now}
 
     @server.tool(annotations=READ_ONLY)
     async def list_blender_versions() -> list[dict[str, Any]]:

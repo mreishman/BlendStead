@@ -35,7 +35,7 @@ from blendstead_core.schemas import (
 from ..auth import require_token
 from ..db import get_session
 from ..models import Output, Project, Task, Worker
-from ..scheduler import claim_next, fail_task, frames_present, prefetch_versions, task_scene
+from ..scheduler import claim_next, fail_task, frames_present, next_off, prefetch_versions, task_scene
 from ..views import assigned_project, task_info
 
 router = APIRouter(prefix="/api/workers", tags=["workers"], dependencies=[Depends(require_token)])
@@ -74,6 +74,8 @@ def to_info(w: Worker, request: Request) -> WorkerInfo:
         progress=w.progress,
         last_seen=datetime.fromtimestamp(w.last_seen, UTC),
         registered_at=datetime.fromtimestamp(w.registered_at, UTC),
+        off_at=w.off_at,
+        off_stop_now=w.off_stop_now,
     )
 
 
@@ -205,6 +207,11 @@ def update_worker(
         worker.enabled = body.enabled
     if body.draining is not None:
         worker.draining = body.draining
+    if body.off_at is not None:
+        worker.off_at = body.off_at or None
+        worker.off_next = next_off(body.off_at, _now(request)) if body.off_at else None
+    if body.off_stop_now is not None:
+        worker.off_stop_now = body.off_stop_now
     session.add(worker)
     session.commit()
     session.refresh(worker)
@@ -218,10 +225,14 @@ def queue_command(
     session: Session = Depends(get_session),
 ) -> None:
     worker = _get_or_404(session, worker_id)
-    pending = json.loads(worker.pending_commands_json)
-    if body.command.value not in pending:
-        pending.append(body.command.value)
-    worker.pending_commands_json = json.dumps(pending)
+    if body.command is WorkerCommand.DRAIN:
+        # A state, not a one-off: heartbeats repeat it until draining is turned off.
+        worker.draining = True
+    else:
+        pending = json.loads(worker.pending_commands_json)
+        if body.command.value not in pending:
+            pending.append(body.command.value)
+        worker.pending_commands_json = json.dumps(pending)
     session.add(worker)
     session.commit()
 
