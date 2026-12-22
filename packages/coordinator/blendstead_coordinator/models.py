@@ -71,6 +71,7 @@ class Job(SQLModel, table=True):
     name: str
     status: str = "queued"
     priority: int = 0
+    queue_rank: int = 0  # below 0: placed by hand, ahead of the rest of its priority
     blender_version: str
     frame_start: int
     frame_end: int

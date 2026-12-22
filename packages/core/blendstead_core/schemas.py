@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 WORKER_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 
@@ -270,6 +270,10 @@ def scene_folder(name: str) -> str:
     return cleaned[:80]
 
 
+# Named priorities; the API takes any whole number, higher first.
+PRIORITY_PRESETS = {"Low": -50, "Normal": 0, "High": 50, "Urgent": 100}
+
+
 class JobCreate(BaseModel):
     project_id: str
     name: str | None = Field(default=None, max_length=200)
@@ -310,6 +314,21 @@ class JobStatus(StrEnum):
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class JobUpdate(BaseModel):
+    """Change where an unfinished job stands in the queue; give exactly one field."""
+
+    priority: int | None = Field(default=None, ge=-100, le=100)
+    # Move next to this job. The moved job takes on that job's priority.
+    before: str | None = None
+    after: str | None = None
+
+    @model_validator(mode="after")
+    def _one_change(self) -> JobUpdate:
+        if sum(v is not None for v in (self.priority, self.before, self.after)) != 1:
+            raise ValueError("give exactly one of priority, before or after")
+        return self
 
 
 class JobAction(StrEnum):

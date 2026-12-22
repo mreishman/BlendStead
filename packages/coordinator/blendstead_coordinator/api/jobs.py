@@ -24,6 +24,7 @@ from blendstead_core.schemas import (
     JobCreate,
     JobInfo,
     JobStatus,
+    JobUpdate,
     OutputInfo,
     ProjectStatus,
     RenderSettings,
@@ -38,7 +39,18 @@ from ..copier import load_copy_settings, relative_name, subfolder
 from ..db import get_session
 from ..manifest import ManifestError
 from ..models import Job, Output, Project, Task
-from ..scheduler import cancel_job, delete_job, new_task, pause_job, resume_job, retry_failed, set_keep
+from ..scheduler import (
+    IN_QUEUE,
+    cancel_job,
+    delete_job,
+    move_job,
+    new_task,
+    pause_job,
+    resume_job,
+    retry_failed,
+    set_keep,
+    set_priority,
+)
 from ..tiles import parse_grid, render_size, split
 from ..views import job_info, output_info, task_info
 from .deps import get_or_404, manifest, now, settings
@@ -250,6 +262,29 @@ def list_jobs(
 @router.get("/{job_id}", response_model=JobInfo)
 def get_job(job_id: str, session: Session = Depends(get_session)) -> JobInfo:
     return job_info(session, get_or_404(session, Job, job_id, "job"))
+
+
+def _in_queue(session: Session, job_id: str) -> Job:
+    job = get_or_404(session, Job, job_id, "job")
+    if job.status not in IN_QUEUE:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{job.name!r} is {job.status}, so it is no longer in the queue")
+    return job
+
+
+@router.patch("/{job_id}", response_model=JobInfo)
+def update_job(job_id: str, body: JobUpdate, session: Session = Depends(get_session)) -> JobInfo:
+    """Change an unfinished job's priority, or move it right before or after another job."""
+    job = _in_queue(session, job_id)
+    if body.priority is not None:
+        set_priority(session, job, body.priority)
+    else:
+        anchor = _in_queue(session, body.before or body.after or "")
+        if anchor.id == job.id:
+            raise _unprocessable("a job cannot be moved next to itself")
+        move_job(session, job, anchor, after=body.after is not None)
+    session.commit()
+    session.refresh(job)
+    return job_info(session, job)
 
 
 @router.post("/{job_id}/{action}", response_model=JobInfo)

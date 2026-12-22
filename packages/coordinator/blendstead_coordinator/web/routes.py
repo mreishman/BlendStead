@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlmodel import Session, select
 
 from blendstead_core.frames import frame_list
-from blendstead_core.schemas import JobInfo, JobScene, OutputInfo, TaskInfo, TaskKind, TaskPayload, TaskStatus
+from blendstead_core.schemas import PRIORITY_PRESETS, JobInfo, JobScene, OutputInfo, TaskInfo, TaskKind, TaskPayload, TaskStatus
 
 from .. import __version__
 from ..api.workers import to_info as worker_info
@@ -24,6 +24,7 @@ from ..db import get_session
 from ..models import Job, Output, Project, Task, Worker
 from ..api.webhooks import info as webhook_info
 from ..models import Webhook
+from ..scheduler import IN_QUEUE, queue_order
 from ..views import job_info, output_info, project_info, task_info
 
 router = APIRouter(include_in_schema=False)
@@ -70,6 +71,7 @@ templates.env.filters["ago"] = _ago
 templates.env.filters["size"] = _size
 templates.env.globals["duration"] = _duration
 templates.env.globals["version"] = __version__
+templates.env.globals["priorities"] = PRIORITY_PRESETS
 
 
 # --------------------------------------------------------------------------- frame states
@@ -158,8 +160,14 @@ def _workers(session: Session, request: Request):
 
 
 def _jobs_ctx(session: Session) -> dict:
-    jobs = []
-    for job in session.exec(select(Job).order_by(Job.created_at.desc()).limit(200)):  # type: ignore[attr-defined]
+    """Unfinished jobs in the order they will render, then finished ones, newest first."""
+    queue = queue_order(session)
+    ended = session.exec(
+        select(Job).where(Job.status.not_in(IN_QUEUE))  # type: ignore[attr-defined]
+        .order_by(Job.created_at.desc()).limit(200)  # type: ignore[attr-defined]
+    ).all()
+    rows = []
+    for job in (*queue, *ended):
         info = job_info(session, job)
         tasks = [task_info(t) for t in session.exec(select(Task).where(Task.job_id == job.id).order_by(Task.index))]
         if info.mode == "tiled":
@@ -169,8 +177,8 @@ def _jobs_ctx(session: Session) -> dict:
         else:
             outs = [output_info(o) for o in session.exec(select(Output).where(Output.job_id == job.id))]
             segments = strip([c for _sc, cells in scene_cells(info, tasks, outs) for c in cells])
-        jobs.append({"job": info, "strip": segments})
-    return {"jobs": jobs}
+        rows.append({"job": info, "strip": segments})
+    return {"queue": rows[:len(queue)], "ended": rows[len(queue):]}
 
 
 def _job_ctx(session: Session, request: Request, job_id: str) -> dict:

@@ -98,6 +98,20 @@ td.actions-cell .row-actions { flex-wrap: nowrap; }
     "name status count" "meta meta meta" "strip strip strip";
   gap: 0.2rem 1.5rem; padding: 1rem 0 1.1rem; border-bottom: 1px solid var(--line);
 }
+.job-row.in-queue {
+  grid-template-columns: auto minmax(12rem, 2fr) minmax(9rem, 1fr) auto auto; grid-template-areas:
+    "grip name status count priority" "grip meta meta meta priority" "grip strip strip strip strip";
+}
+.job-priority { grid-area: priority; align-self: center; width: 8.75rem; font-size: 0.9rem; }
+.grip {
+  grid-area: grip; align-self: stretch; display: flex; align-items: center; margin-right: -0.75rem; padding: 0 0.5rem;
+  background: none; border-color: transparent; color: var(--muted); cursor: grab; touch-action: none;
+}
+.grip:hover { color: var(--text); }
+.job-row.dragging { opacity: 0.45; }
+.job-row.dragging .grip { cursor: grabbing; }
+.job-row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.job-row.drop-after { box-shadow: 0 2px 0 var(--accent); }
 .job-name { grid-area: name; font-size: 1.2rem; color: var(--text); text-decoration: none; }
 .job-name:hover { color: var(--accent); }
 .job-meta { grid-area: meta; color: var(--muted); font-size: 0.85rem; }
@@ -248,6 +262,7 @@ dialog pre { margin: 0; padding: 1rem; overflow: auto; max-height: calc(85vh - 4
 /* ---------------------------------------------------------------- small screens, motion */
 @media (max-width: 640px) {
   .job-row { grid-template-columns: 1fr auto; grid-template-areas: "name count" "status status" "meta meta" "strip strip"; }
+  .job-row.in-queue { grid-template-columns: auto 1fr auto; grid-template-areas: "grip name count" "grip status priority" "grip meta meta" "grip strip strip"; }
   .frame-strip { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
   table.tasks th:nth-child(4), table.tasks td:nth-child(4), table.tasks th:nth-child(5), table.tasks td:nth-child(5) { display: none; }
   table.workers thead { display: none; }

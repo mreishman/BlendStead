@@ -37,6 +37,9 @@ async function refresh(el) {
     html = await resp.text();
   } catch { return; }
   if (html === el._last) return;
+  // Replacing the list would close an open priority menu or drop a dragged job.
+  if (el.querySelector(".dragging, [data-open]")) { el._stale = true; return; }
+  const focused = el.contains(document.activeElement) ? document.activeElement.id : "";
   // Thumbnails already on screen should not replay their "develop" animation.
   const seen = new Set([...el.querySelectorAll("img")].map((img) => img.getAttribute("src")));
   el._last = html;
@@ -44,6 +47,7 @@ async function refresh(el) {
   for (const img of el.querySelectorAll("img")) {
     if (seen.has(img.getAttribute("src"))) img.classList.add("seen");
   }
+  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }
 
 function matches(el, ev) {
@@ -132,6 +136,102 @@ async function showLog(url, title) {
     body.textContent = `Could not load the log: ${err.message}`;
   }
 }
+
+// ------------------------------------------------------------------ job queue
+// Apply an update that was held back while a menu was open or a job was dragged.
+function catchUp(node) {
+  const el = node.closest("[data-fragment]");
+  if (el?._stale) { el._stale = false; schedule(el, 0); }
+}
+
+async function updateJob(node, url, body) {
+  const el = node.closest("[data-fragment]");
+  try {
+    await call("PATCH", url, body);
+  } catch (err) {
+    alert(err.message);
+  }
+  el._last = null; // the page already shows the change: redraw even if the farm's list did not change
+  schedule(el, 0);
+}
+
+for (const type of ["pointerdown", "keydown"]) {
+  document.addEventListener(type, (e) => {
+    const select = e.target.closest?.("select[data-priority]");
+    if (!select) return;
+    if (type === "pointerdown" || [" ", "Enter", "F4"].includes(e.key) || (e.altKey && e.key.startsWith("Arrow"))) select.dataset.open = "";
+    else if (e.key === "Escape") { delete select.dataset.open; catchUp(select); }
+  });
+}
+document.addEventListener("focusout", (e) => {
+  if (e.target.dataset?.open === undefined) return;
+  delete e.target.dataset.open;
+  catchUp(e.target);
+});
+document.addEventListener("change", (e) => {
+  const select = e.target.closest("select[data-priority]");
+  if (!select) return;
+  delete select.dataset.open;
+  updateJob(select, select.dataset.priority, { priority: Number(select.value) });
+});
+
+// Move a row to a gap in the queue: gap 0 is the top, gap n is below the nth row.
+function moveRow(row, gap) {
+  const rows = [...row.parentElement.children];
+  const from = rows.indexOf(row);
+  if (gap < 0 || gap > rows.length || gap === from || gap === from + 1) return false;
+  // Name the neighbour on the side it came to, so its priority changes no more than it must.
+  const up = gap < from;
+  const neighbour = up ? rows[gap] : rows[gap - 1];
+  neighbour[up ? "before" : "after"](row);
+  updateJob(row, `/api/jobs/${row.dataset.jobRow}`, { [up ? "before" : "after"]: neighbour.dataset.jobRow });
+  return true;
+}
+
+document.addEventListener("keydown", (e) => {
+  const grip = e.target.closest?.(".grip");
+  if (!grip || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+  e.preventDefault();
+  const row = grip.closest(".job-row");
+  const from = [...row.parentElement.children].indexOf(row);
+  if (moveRow(row, e.key === "ArrowUp" ? from - 1 : from + 2)) grip.focus();
+});
+
+document.addEventListener("pointerdown", (e) => {
+  const grip = e.target.closest(".grip");
+  if (!grip || e.button !== 0) return;
+  const row = grip.closest(".job-row");
+  const rows = [...row.parentElement.children];
+  let gap = null;
+  const clear = () => rows.forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  const onMove = (ev) => {
+    if (ev.clientY < 60) scrollBy(0, -15);
+    else if (ev.clientY > innerHeight - 60) scrollBy(0, 15);
+    gap = rows.filter((r) => { const box = r.getBoundingClientRect(); return ev.clientY > box.top + box.height / 2; }).length;
+    clear();
+    if (gap < rows.length) rows[gap].classList.add("drop-before");
+    else rows[gap - 1].classList.add("drop-after");
+  };
+  const stop = (drop) => {
+    grip.removeEventListener("pointermove", onMove);
+    grip.removeEventListener("pointerup", onUp);
+    grip.removeEventListener("pointercancel", onCancel);
+    document.removeEventListener("keydown", onKey);
+    clear();
+    row.classList.remove("dragging");
+    if (drop && gap !== null) moveRow(row, gap);
+    catchUp(row);
+  };
+  const onUp = () => stop(true);
+  const onCancel = () => stop(false);
+  const onKey = (ev) => { if (ev.key === "Escape") stop(false); };
+  grip.setPointerCapture(e.pointerId);
+  row.classList.add("dragging");
+  grip.addEventListener("pointermove", onMove);
+  grip.addEventListener("pointerup", onUp);
+  grip.addEventListener("pointercancel", onCancel);
+  document.addEventListener("keydown", onKey);
+});
 
 // ------------------------------------------------------------------ upload
 function setupUpload() {
@@ -223,8 +323,8 @@ document.addEventListener("submit", async (e) => {
   const scenes = data.getAll("scenes");
   if (form.querySelector("#scene-choice")) job.scenes = scenes;
   const ownRanges = !tiled && scenes.length > 1 && data.get("same_range") !== "on";
-  const numbers = tiled ? ["frame", "samples", "resolution_pct"]
-                        : ["frame_start", "frame_end", "frame_step", "chunk_size", "samples", "resolution_pct"];
+  const numbers = tiled ? ["priority", "frame", "samples", "resolution_pct"]
+                        : ["priority", "frame_start", "frame_end", "frame_step", "chunk_size", "samples", "resolution_pct"];
   for (const key of numbers) {
     if (ownRanges && (key === "frame_start" || key === "frame_end")) continue;
     if (data.get(key) !== null && data.get(key) !== "") job[key] = Number(data.get(key));

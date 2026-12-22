@@ -1,13 +1,16 @@
-{% if not jobs %}
-<div class="empty">
-  <h2>Nothing has been rendered yet</h2>
-  <p>Upload a <code>.blend</code> file or a zipped project folder, check the scene settings, and start the render.</p>
-  <a class="button primary" href="/upload">New render</a>
-</div>
-{% else %}
-<ol class="job-list">
-  {% for row in jobs %}{% set job = row.job %}
-  <li class="job-row state-{{ job.status.value }}">
+{% macro job_row(row, queued) %}{% set job = row.job %}
+  <li class="job-row state-{{ job.status.value }}{% if queued %} in-queue{% endif %}" data-job-row="{{ job.id }}">
+    {% if queued %}
+    <button type="button" class="grip" id="grip-{{ job.id }}" title="Drag to reorder, or press the up and down arrow keys"
+            aria-label="Move {{ job.name }} in the queue: drag, or press the up and down arrow keys">
+      <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" fill="currentColor"><circle cx="2" cy="3" r="1.4"/><circle cx="8" cy="3" r="1.4"/><circle cx="2" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="2" cy="13" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg>
+    </button>
+    <select class="job-priority" id="priority-{{ job.id }}" data-priority="/api/jobs/{{ job.id }}"
+            aria-label="Priority of {{ job.name }}" autocomplete="off">
+      {% if job.priority not in priorities.values() %}<option value="{{ job.priority }}" selected>Custom ({{ job.priority }})</option>{% endif %}
+      {% for label, value in priorities.items() | reverse %}<option value="{{ value }}"{% if value == job.priority %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% endif %}
     <a class="job-name" href="/jobs/{{ job.id }}">{{ job.name }}</a>
     <span class="job-meta">
       {% if job.mode == "tiled" %}Still, frame {{ job.frame_start }}, {% endif %}{{ job.engine or "Scene engine" }}, Blender {{ job.blender_version }}
@@ -30,6 +33,24 @@
       {%- for seg in row.strip -%}<i class="f-{{ seg.state }}" title="{{ seg.title }}"></i>{%- endfor -%}
     </div>
   </li>
-  {% endfor %}
+{% endmacro %}
+{% if not queue and not ended %}
+<div class="empty">
+  <h2>Nothing has been rendered yet</h2>
+  <p>Upload a <code>.blend</code> file or a zipped project folder, check the scene settings, and start the render.</p>
+  <a class="button primary" href="/upload">New render</a>
+</div>
+{% else %}
+{% if queue %}
+<h2 class="section-title">Queue</h2>
+<ol class="job-list" id="queue">
+  {% for row in queue %}{{ job_row(row, true) }}{% endfor %}
 </ol>
+{% endif %}
+{% if ended %}
+<h2 class="section-title">Ended</h2>
+<ol class="job-list">
+  {% for row in ended %}{{ job_row(row, false) }}{% endfor %}
+</ol>
+{% endif %}
 {% endif %}

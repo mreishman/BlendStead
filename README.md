@@ -70,7 +70,13 @@ Choose "One still frame, split into tiles" on the render form, or pass `tiles="4
 - **Chunk size:** when you leave it empty, the farm starts with 5 frames per chunk. It then resizes the remaining chunks to about 5 minutes each, based on measured render time.
 - **Pre-fetching Blender:** as soon as a job is queued, workers that lack its Blender version start downloading it. `POST /api/blender/prefetch {"version": "4.5"}` does this for every worker.
 - **LAN copy of Blender:** the coordinator keeps its own verified copy of each Blender build that a worker asks for. Later workers download it over the LAN, still with the same checksum check.
-- **Work order:** a worker that already has a job's project or Blender version gets that job's work first, among jobs of equal priority.
+- **Work order:** a worker that already has a job's project or Blender version gets that job's work first, among jobs of equal priority that you have not placed by hand (see below).
+
+### Priority and queue order
+
+The Jobs page lists unfinished jobs in the order they will render. Pick **Low**, **Normal** (the default), **High** or **Urgent** on the render form, or change it later in the job list. To set the exact order, drag a job by the handle on its left, or select the handle and press the up and down arrow keys. A job dragged next to a job of another priority takes that priority.
+
+Chunks already rendering are not interrupted: the new order decides what a worker gets next. From a script, use `PATCH /api/jobs/{id}` with one of `{"priority": 100}`, `{"before": "<job id>"}` or `{"after": "<job id>"}`. Priority is a whole number from -100 to 100; the four names stand for -50, 0, 50 and 100.
 
 ### What workers check
 
