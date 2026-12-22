@@ -6,6 +6,7 @@ import json
 import logging
 import shutil
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import delete, update
@@ -389,6 +390,56 @@ def sweep(session: Session, now: float) -> int:
     if expired:
         session.commit()
     return len(expired)
+
+
+# --------------------------------------------------------------------------- daily turn-off
+
+
+def next_off(off_at: str, now: float) -> float:
+    """The next time the coordinator's local clock shows ``off_at`` ("HH:MM"), after ``now``."""
+    hour, minute = map(int, off_at.split(":"))
+    due = datetime.fromtimestamp(now).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    # Adding a day to local time keeps the wall-clock time across daylight-saving changes.
+    while due.timestamp() <= now:
+        due += timedelta(days=1)
+    return due.timestamp()
+
+
+def release_task(session: Session, task: Task, now: float) -> None:
+    """Put a running task back in the queue without using up one of its attempts.
+
+    Its worker is told to stop at the next heartbeat; frames already uploaded are kept.
+    """
+    # Raise the limit rather than lower ``attempts``: 0 attempts means "never started"
+    # to rechunk(), which deletes such tasks, and this one may have outputs.
+    task.max_attempts += 1
+    task.status = TaskStatus.QUEUED.value
+    task.worker_id = None
+    task.lease_expires_at = None
+    task.progress = None
+    session.add(task)
+    _after_task_change(session, task, now)
+
+
+def turn_off_due(session: Session, now: float) -> int:
+    """Turn off workers whose daily time has come. Returns how many were due.
+
+    A time missed while the coordinator was down is applied when it is back up.
+    """
+    due = session.exec(select(Worker).where(Worker.off_next <= now)).all()  # type: ignore[operator]
+    for worker in due:
+        worker.enabled = False
+        worker.off_next = next_off(worker.off_at, now) if worker.off_at else None
+        session.add(worker)
+        if worker.off_stop_now:
+            for task in session.exec(
+                select(Task).where(Task.worker_id == worker.id, Task.status == TaskStatus.RUNNING.value)
+            ).all():
+                release_task(session, task, now)
+        log.info("worker %s turned off by its daily schedule (%s)", worker.name, worker.off_at)
+    if due:
+        session.commit()
+    return len(due)
 
 
 # --------------------------------------------------------------------------- job control

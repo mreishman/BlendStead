@@ -27,7 +27,7 @@ from .db import make_engine
 from .events import EventBus, attach
 from .web import routes as web
 from .manifest import BlenderManifest, Fetcher, default_fetch
-from .scheduler import sweep
+from .scheduler import sweep, turn_off_due
 
 log = logging.getLogger("blendstead.coordinator")
 
@@ -108,6 +108,7 @@ def create_app(
 
     def sweep_once() -> int:
         with Session(app.state.engine) as session:
+            turn_off_due(session, clock())
             return sweep(session, clock())
 
     app.state.sweep_once = sweep_once

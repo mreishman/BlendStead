@@ -22,6 +22,9 @@ class Worker(SQLModel, table=True):
     pending_commands_json: str = "[]"  # delivered with the next heartbeat
     last_seen: float
     registered_at: float
+    off_at: str | None = None  # daily turn-off time, "HH:MM" in the coordinator's time zone
+    off_stop_now: bool = False  # at off_at, stop a running chunk instead of letting it finish
+    off_next: float | None = None  # when off_at next comes around
 
 
 class Upload(SQLModel, table=True):

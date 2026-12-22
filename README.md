@@ -78,6 +78,12 @@ After installing a Blender version, a worker renders a 32×32 test image with Cy
 
 A worker that fails 2 chunks of the same job gets no more chunks of that job. "Retry failed frames" clears that.
 
+### Turning a worker off every day
+
+To free a machine at a set time, press **Schedule** next to it on the Workers page and pick a time. Every day at that time the worker is turned off, and it stays off until you press **Turn on**. A chunk that is still rendering finishes first, unless you tick the option to stop it; a stopped chunk goes back in the queue and keeps its finished frames.
+
+The time is on the coordinator computer's clock. If the coordinator is not running at that moment, the worker is turned off when it next starts. "Turned off" means the worker takes no work: its program keeps running and the machine stays on. From a script, use `PATCH /api/workers/{id}` with `{"off_at": "18:00", "off_stop_now": true}` (`"off_at": ""` removes the schedule); the MCP tool `set_worker` takes the same two settings.
+
 The API docs are at `http://<coordinator>:8420/docs`.
 
 ## Render a file

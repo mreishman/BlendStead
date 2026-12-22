@@ -144,6 +144,10 @@ class WorkerAgent:
         self._pending_probe = None
         for version in resp.prefetch:
             self.start_prefetch(version)
+        # The coordinator repeats DRAIN with every heartbeat while it applies.
+        if self.draining and WorkerCommand.DRAIN not in resp.commands:
+            log.info("taking new tasks again")
+            self.draining = False
         for command in resp.commands:
             self.handle(command)
         return resp.commands

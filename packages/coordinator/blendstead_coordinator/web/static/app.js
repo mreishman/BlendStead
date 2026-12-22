@@ -433,4 +433,38 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// ------------------------------------------------------------------ daily turn-off
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-off-schedule]");
+  if (btn) {
+    const form = document.getElementById("off-form");
+    form.dataset.url = btn.dataset.offSchedule;
+    form.elements.off_at.value = btn.dataset.offAt;
+    form.elements.off_stop_now.checked = btn.dataset.stopNow === "yes";
+    document.getElementById("off-title").textContent = `Daily turn-off for ${btn.dataset.name}`;
+    document.getElementById("off-remove").hidden = !btn.dataset.offAt;
+    document.getElementById("off-error").hidden = true;
+    document.getElementById("off-dialog").showModal();
+  } else if (e.target.id === "off-remove") {
+    saveOffSchedule({ off_at: "" });
+  }
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "off-form") return;
+  e.preventDefault();
+  const { off_at, off_stop_now } = e.target.elements;
+  saveOffSchedule({ off_at: off_at.value.slice(0, 5), off_stop_now: off_stop_now.checked });
+});
+async function saveOffSchedule(body) {
+  const errorBox = document.getElementById("off-error");
+  try {
+    await call("PATCH", document.getElementById("off-form").dataset.url, body);
+    document.getElementById("off-dialog").close();
+    refreshAll();
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => { connect(); setupUpload(); setupNotifyToggle(); });

@@ -25,6 +25,7 @@
         {%- elif w.status.value == "draining" %} Finishing, then stopping
         {%- elif w.status.value == "disabled" %} Turned off
         {%- else %} Offline since {{ w.last_seen | ago }}{% endif %}
+        {% if w.off_at %}<span class="muted">Turns off daily at {{ w.off_at }}</span>{% endif %}
       </td>
       <td>
         {% if c.gpus %}{{ c.gpus | map(attribute="name") | join(", ") }}{% else %}{{ c.cpu }}{% endif %}
@@ -49,6 +50,8 @@
         {% else %}
           <button type="button" data-patch="/api/workers/{{ w.id }}" data-body='{"enabled": true}'>Turn on</button>
         {% endif %}
+          <button type="button" class="quiet" data-off-schedule="/api/workers/{{ w.id }}" data-name="{{ w.name }}"
+                  data-off-at="{{ w.off_at or '' }}" data-stop-now="{{ 'yes' if w.off_stop_now else '' }}">Schedule</button>
       </div></td>
     </tr>
   {% endfor %}

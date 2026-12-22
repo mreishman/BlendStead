@@ -103,11 +103,21 @@ class WorkerInfo(BaseModel):
     progress: float | None = None
     last_seen: datetime
     registered_at: datetime
+    off_at: str | None = None  # turned off daily at this time (HH:MM, coordinator's clock)
+    off_stop_now: bool = False
+
+
+# 24-hour HH:MM, or empty to clear.
+OFF_AT_PATTERN = r"^(([01][0-9]|2[0-3]):[0-5][0-9])?$"
 
 
 class WorkerUpdate(BaseModel):
     enabled: bool | None = None
     draining: bool | None = None
+    # Turn the worker off every day at this time; "" removes the schedule.
+    off_at: str | None = Field(default=None, pattern=OFF_AT_PATTERN)
+    # At that time: true stops a running chunk and requeues it, false lets it finish.
+    off_stop_now: bool | None = None
 
 
 class WorkerCommandRequest(BaseModel):
