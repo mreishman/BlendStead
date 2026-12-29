@@ -13,7 +13,8 @@ OUT = Path("artifacts")
 
 def windows(version):
     subprocess.run([".tools/wix.exe", "build", "ci/windows.wxs", "-arch", "x64",
-                    "-d", f"Version={version}", "-pdbtype", "none",
+                    "-d", f"Version={version}", "-d", f"BundleDir={BUNDLE.resolve()}",
+                    "-wx8601", "-pdbtype", "none",
                     "-o", OUT / f"blendstead-{version}-x64.msi"], check=True)
 
 

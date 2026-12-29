@@ -86,8 +86,13 @@ jobs:
         shell: pwsh
         run: |
           $msi = (Get-Item artifacts/*.msi).FullName
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru -WindowStyle Hidden
-          if ($p.ExitCode) { exit $p.ExitCode }
+          $log = Join-Path $env:RUNNER_TEMP 'blendstead-install.log'
+          $argsList = "/i `"$msi`" /qn /norestart /L*v `"$log`""
+          $p = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode) {
+            Get-Content -LiteralPath $log -Tail 60
+            throw "MSI installation failed with code $($p.ExitCode)"
+          }
           python ci/verify_bundle.py "$env:ProgramFiles\BlendStead"
       - name: Install and verify Unix package
         if: runner.os != 'Windows'
