@@ -43,7 +43,7 @@ Name: blendstead
 Version: {version}
 Release: 1
 Summary: BlendStead local render farm
-License: GPL-3.0
+License: GPL-3.0-or-later
 AutoReqProv: no
 %description
 BlendStead coordinator, worker, CLI and MCP server.
