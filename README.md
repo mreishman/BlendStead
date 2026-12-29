@@ -91,7 +91,7 @@ Chunks already rendering are not interrupted: the new order decides what a worke
 
 ### What workers check
 
-After installing a Blender version, a worker renders a 32x32 test image with Cycles, EEVEE and Workbench, each in its own Blender process. The results show on the Workers page. Jobs for an engine that failed the check go to other workers, and Cycles uses the first GPU backend that works (OptiX, CUDA, HIP, Metal, oneAPI). On Linux without a working GPU display, EEVEE is retried under `xvfb-run` when it is installed.
+After installing a Blender version, a worker renders a 32×32 test image with Cycles, EEVEE and Workbench, each in its own Blender process. The results show on the Workers page. Jobs for an engine that failed the check go to other workers, and Cycles uses the first GPU backend that works (OptiX, CUDA, HIP, Metal, oneAPI). On Linux without a working GPU display, EEVEE is retried under `xvfb-run` when it is installed.
 
 A worker that fails 2 chunks of the same job gets no more chunks of that job. "Retry failed frames" clears that.
 
@@ -120,7 +120,7 @@ job = farm.wait_for_job(job.id, on_update=lambda j: print(j.status, j.frames_don
 farm.download_job_zip(job.id, Path("shot_frames.zip"))
 ```
 
-`JobCreate` also takes `frame_start`, `frame_end`, `frame_step`, `output_format` (`PNG`, `OPEN_EXR`, .), `engine`, `samples`, `resolution_pct`, `blender_version` and `allow_scripts`. Scripts embedded in the `.blend` are off unless `allow_scripts=True`.
+`JobCreate` also takes `frame_start`, `frame_end`, `frame_step`, `output_format` (`PNG`, `OPEN_EXR`, …), `engine`, `samples`, `resolution_pct`, `blender_version` and `allow_scripts`. Scripts embedded in the `.blend` are off unless `allow_scripts=True`.
 
 ### Where Blender comes from
 
@@ -294,7 +294,7 @@ uv run pytest
 
 ## CI builds
 
-Open **Actions  BlendStead CI** and select a successful run for the commit you want. The workflow checks pull requests, pushes to `main` and version tags. It also supports manual runs.
+Open **Actions → BlendStead CI** and select a successful run for the commit you want. The workflow checks pull requests, pushes to `main` and version tags. It also supports manual runs.
 
 | Artifact | Contents |
 | --- | --- |
