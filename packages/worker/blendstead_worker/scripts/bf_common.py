@@ -28,7 +28,7 @@ def set_engine(scene, engine):
     raise RuntimeError(f"this Blender has no {engine} engine")
 
 
-def setup_cycles_device(scene, allow_gpu=True):
+def setup_cycles_device(scene, allow_gpu=True, backends=None):
     """Use the first GPU backend that has a device; otherwise the CPU.
 
     Returns (backend or None, [gpu names]).
@@ -38,7 +38,7 @@ def setup_cycles_device(scene, allow_gpu=True):
     except KeyError:
         return None, []
     if allow_gpu:
-        for backend in GPU_BACKENDS:
+        for backend in backends or GPU_BACKENDS:
             try:
                 prefs.compute_device_type = backend
             except TypeError:

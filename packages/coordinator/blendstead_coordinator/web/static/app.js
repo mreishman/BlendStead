@@ -319,7 +319,7 @@ document.addEventListener("submit", async (e) => {
   const data = new FormData(form);
   const job = { project_id: form.dataset.project, allow_scripts: data.get("allow_scripts") === "on" };
   const tiled = data.get("mode") === "tiled";
-  for (const key of ["name", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
+  for (const key of ["name", "cycles_device", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
   const scenes = data.getAll("scenes");
   if (form.querySelector("#scene-choice")) job.scenes = scenes;
   const ownRanges = !tiled && scenes.length > 1 && data.get("same_range") !== "on";

@@ -66,7 +66,11 @@ def main():
 
     device = "n/a"
     if render.engine == "CYCLES":
-        backend, gpus = setup_cycles_device(scene)
+        policy = settings.get("cycles_device", "AUTO")
+        allowed = None if policy in ("AUTO", "CPU", "GPU") else policy.split(",")
+        backend, gpus = setup_cycles_device(scene, allow_gpu=policy != "CPU", backends=allowed)
+        if not backend and policy not in ("AUTO", "CPU"):
+            raise RuntimeError(f"Required Cycles device unavailable: {policy}")
         device = f"{backend} ({', '.join(gpus)})" if backend else "CPU"
     print(f"BLENDSTEAD scene={scene.name!r} engine={render.engine} device={device} "
           f"format={render.image_settings.file_format} "

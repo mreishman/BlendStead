@@ -21,7 +21,7 @@ from .runner import SCRIPTS
 log = logging.getLogger("blendstead.probe")
 
 ENGINES = ("CYCLES", "EEVEE", "WORKBENCH")
-PROBE_FILE = ".probe.json"
+PROBE_FILE = ".probe-v2.json"
 TIMEOUT_S = 300
 
 
@@ -72,7 +72,7 @@ def run_probe(blender_cmd: list[str], version: str, os_name: str) -> ProbeResult
             if res.get("error"):
                 errors[engine] = res["error"]
             if engine == "CYCLES" and res.get("backend"):
-                backends = [res["backend"]]
+                backends = list(res.get("devices") or [res["backend"]])
                 gpus = [GpuInfo(name=n, backend=res["backend"]) for n in res.get("gpus", [])]
     result = ProbeResult(
         blender_version=version, engines=engines, backends=backends, gpus=gpus,

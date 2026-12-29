@@ -1,6 +1,7 @@
 <div class="page-head job-head state-{{ job.status.value }}">
   <div>
     <h1>{{ job.name }}</h1>
+    {% if wait_reason %}<p role="status">{{ wait_reason }}</p>{% endif %}
     <p class="job-summary">
       <span class="status-word">
         {%- if job.status.value == "running" -%}Rendering
@@ -42,6 +43,7 @@
   {% else %}
   <div><dt>Frames</dt><dd>{% if job.scenes | length > 1 %}{{ job.frames_total }} in {{ job.scenes | length }} scenes{% else %}{{ job.frame_start }}–{{ job.frame_end }}{% endif %}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
   {% endif %}
+  <div><dt>Cycles device</dt><dd>{{ job.settings.cycles_device }}</dd></div>
   <div><dt>Engine</dt><dd>{% if job.scenes | length > 1 %}{{ job.scenes | map(attribute="engine") | map("default", "Scene setting", true) | unique | join(", ") }}{% else %}{{ job.engine or "Scene setting" }}{% endif %}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
   <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
   {% if job.scenes %}<div><dt>{{ "Scenes" if job.scenes | length > 1 else "Scene" }}</dt><dd>{{ job.scenes | map(attribute="name") | join(", ") }}</dd></div>{% endif %}

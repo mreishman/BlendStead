@@ -198,7 +198,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
         frame_end=max(p.frame_end for _, p in plans),
         frame_step=1 if tiles else body.frame_step,
         chunk_size=chunk_size,
-        settings_json=RenderSettings(engine=body.engine, output_format=body.output_format, image=body.image,
+        settings_json=RenderSettings(cycles_device=body.cycles_device, engine=body.engine, output_format=body.output_format, image=body.image,
                                      samples=body.samples, resolution_pct=body.resolution_pct,
                                      allow_scripts=body.allow_scripts).model_dump_json(),
         engine=first.engine,
@@ -218,7 +218,7 @@ def create_job(body: JobCreate, request: Request, session: Session = Depends(get
     encodes = []
     for _d, plan in plans:
         render_settings = RenderSettings(
-            engine=body.engine, output_format=body.output_format, image=body.image, samples=body.samples,
+            cycles_device=body.cycles_device, engine=body.engine, output_format=body.output_format, image=body.image, samples=body.samples,
             resolution_pct=body.resolution_pct, allow_scripts=body.allow_scripts,
             scene=plan.name if named else None,
         )

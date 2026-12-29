@@ -89,6 +89,16 @@
   </div>
   <p class="hint mode-animation" id="chunk-hint">Each chunk goes to one worker. Left empty, the farm starts with 5 frames and resizes chunks to about 5 minutes each once it knows how long a frame takes.</p>
   <div class="field-row">
+    <div class="field">
+      <label for="cycles-device">Cycles device</label>
+      <input id="cycles-device" name="cycles_device" list="device-options" value="AUTO">
+      <datalist id="device-options">
+        {% for device in ["AUTO", "CPU", "GPU", "OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"] %}
+        <option value="{{ device }}"></option>
+        {% endfor %}
+      </datalist>
+      <small>Choose one or enter GPU backends separated by commas.</small>
+    </div>
     <div class="field"><label for="f-engine">Engine</label>
       <select id="f-engine" name="engine">
         <option value="">As saved in the scene</option>

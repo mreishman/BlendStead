@@ -27,7 +27,7 @@ def worker(client, **caps):
 @pytest.fixture
 def submit(app, client, tmp_path, clock):
     """Submit jobs of two one-frame chunks, one second apart; each has its own project."""
-    def make(name, priority=0):
+    def make(name, priority=0, **options):
         clock.advance(1)
         path = tmp_path / f"{name}.blend"
         path.write_bytes(fake_blend(body=name.encode()))
@@ -40,9 +40,26 @@ def submit(app, client, tmp_path, clock):
             s.add(row)
             s.exec(delete(Task).where(Task.project_id == project.id))
             s.commit()
-        return client.submit_job(JobCreate(project_id=project.id, name=name, chunk_size=1, priority=priority))
+        return client.submit_job(JobCreate(project_id=project.id, name=name, chunk_size=1, priority=priority, **options))
 
     return make
+
+
+@pytest.mark.parametrize("policy,backends,expected", [
+    ("AUTO", [], True), ("CPU", ["OPTIX"], True), ("GPU", [], False),
+    ("GPU", ["CUDA"], True), ("hip", ["CUDA"], False), ("hip, cuda", ["CUDA"], True),
+])
+def test_device_matching(client, submit, http, policy, backends, expected):
+    wid = worker(client, probed=True, engines=["CYCLES"], backends=backends)
+    job = submit("devices", cycles_device=policy)
+    http.cookies.set("bf_token", TOKEN)
+    page = http.get(f"/ui/jobs/{job.id}")
+    assert page.status_code == 200
+    assert ("No available worker matches" in page.text) == (not expected)
+    task = client.claim(wid, wait_s=0)
+    assert (task is not None) == expected
+    if task:
+        assert task.settings.cycles_device == policy.upper().replace(" ", "")
 
 
 def queue(http):

@@ -95,6 +95,10 @@ def _can_run(task: Task, caps: WorkerCapabilities, manifest: BlenderManifest) ->
     # render it fails fast and the probe result keeps such tasks away afterwards.
     if task.engine and caps.probed and task.engine not in caps.engines:
         return False
+    if task.kind == TaskKind.RENDER.value and task.engine in (None, "CYCLES"):
+        settings = RenderSettings.model_validate_json(task.settings_json)
+        if settings.resolve_cycles_device(caps.backends if caps.probed else []) is None:
+            return False
     if task.blender_version in caps.blender_versions:
         return True
     return manifest.has_build(task.blender_version, caps.os, caps.arch)

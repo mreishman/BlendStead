@@ -154,6 +154,8 @@ class BlendSteadSceneSettings(bpy.types.PropertyGroup):
                                    description="Folder inside the farm's copy folder (empty: the job name)")
     make_video: BoolProperty(name="Also make an MP4", default=False,
                              description="After the last frame, turn the frames into an H.264 video")
+    cycles_device: StringProperty(name="Cycles device", default="AUTO",
+                                  description="AUTO, CPU, GPU or comma-separated OPTIX, CUDA, HIP, METAL, ONEAPI")
     priority: IntProperty(name="Priority", default=0, min=-100, max=100)
     use_this_blender: BoolProperty(
         name="Render with this Blender version", default=True,
@@ -212,6 +214,7 @@ def job_request(scene) -> dict:
     job = {
         "name": f"{base} / {names[0]}" if len(names) == 1 else f"{base} / {len(names)} scenes",
         "output_format": bf.output_format,
+        "cycles_device": bf.cycles_device,
         "priority": bf.priority,
         "allow_scripts": bf.allow_scripts,
         "scenes": names,
@@ -594,6 +597,7 @@ class BLENDSTEAD_PT_options(bpy.types.Panel):
         layout.use_property_split = True
         layout.use_property_decorate = False
         bf = context.scene.blendstead
+        layout.prop(bf, "cycles_device")
         layout.prop(bf, "priority")
         col = layout.column(heading="Blender")
         col.prop(bf, "use_this_blender", text=f"Use {this_blender_version()}")

@@ -8,6 +8,14 @@ from blendstead_coordinator.app import create_app
 from blendstead_coordinator.config import Settings
 
 TOKEN = "test-token"
+
+
+@pytest.fixture(autouse=True)
+def isolate_tls_key_logging(monkeypatch):
+    # Test clients must not write TLS secrets to a host-provided file or device.
+    monkeypatch.delenv("SSLKEYLOGFILE", raising=False)
+
+
 FAKE_BLENDER = Path(__file__).parent / "fakes" / "fake_blender.py"
 PRIMARY = "https://download.blender.org/release/"
 MIRROR_A = "https://mirror-a.example/blender/release/"

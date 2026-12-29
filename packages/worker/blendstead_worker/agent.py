@@ -249,6 +249,11 @@ class WorkerAgent:
                 self._report(task.id, TaskComplete(
                     worker_id=self.worker_id, log_tail=log_tail, inspection=result))
             else:
+                if task.engine == "CYCLES":
+                    device = a.settings.resolve_cycles_device(probe.backends)
+                    if device is None:
+                        raise EngineUnavailable(f"No working Cycles device for {a.settings.cycles_device}")
+                    a.settings.cycles_device = device
                 wrapper = ["xvfb-run", "-a"] if (
                     task.engine and task.engine == "EEVEE" and probe.eevee_needs_xvfb
                 ) else None

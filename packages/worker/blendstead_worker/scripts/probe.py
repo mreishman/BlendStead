@@ -11,7 +11,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
-from bf_common import arg, set_engine, setup_cycles_device  # noqa: E402
+from bf_common import GPU_BACKENDS, arg, set_engine, setup_cycles_device  # noqa: E402
 
 engine = arg("--engine")
 image = arg("--image")
@@ -36,16 +36,20 @@ try:
     set_engine(scene, engine)
     if engine == "CYCLES":
         scene.cycles.samples = 1
-        backend, gpus = setup_cycles_device(scene)
-        try:
+        result["devices"] = {}
+        for candidate in GPU_BACKENDS:
+            try:
+                backend, gpus = setup_cycles_device(scene, backends=[candidate])
+                if backend:
+                    render()
+                    result["devices"][backend] = gpus
+            except Exception:
+                traceback.print_exc()
+        if result["devices"]:
+            result["backend"], result["gpus"] = next(iter(result["devices"].items()))
+        else:
+            setup_cycles_device(scene, allow_gpu=False)
             render()
-            result["backend"], result["gpus"] = backend, gpus
-        except Exception:
-            if backend is None:
-                raise
-            setup_cycles_device(scene, allow_gpu=False)  # GPU broken: is the CPU fine?
-            render()
-            result["error"] = f"GPU backend {backend} failed; using CPU"
     else:
         if engine == "EEVEE":
             scene.eevee.taa_render_samples = 1

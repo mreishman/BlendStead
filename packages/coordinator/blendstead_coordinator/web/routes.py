@@ -24,7 +24,7 @@ from ..db import get_session
 from ..models import Job, Output, Project, Task, Worker
 from ..api.webhooks import info as webhook_info
 from ..models import Webhook
-from ..scheduler import IN_QUEUE, queue_order
+from ..scheduler import IN_QUEUE, _can_run, blocked_jobs, queue_order
 from ..views import job_info, output_info, project_info, task_info
 
 router = APIRouter(include_in_schema=False)
@@ -194,6 +194,24 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
     aspect = "16 / 9"
     if insp and insp.resolution_x and insp.resolution_y:
         aspect = f"{insp.resolution_x} / {insp.resolution_y}"
+    wait_reason = None
+    if info.status.value in ("queued", "running"):
+        pending = session.exec(select(Task).where(
+            Task.job_id == job_id, Task.status == TaskStatus.QUEUED.value,
+            Task.kind == TaskKind.RENDER.value,
+        ).order_by(Task.index)).first()
+        if pending:
+            workers = [w for w in _workers(session, request)
+                       if w.status.value in ("online", "busy") and not w.draining]
+            eligible = [w for w in workers if job_id not in blocked_jobs(session, w.id)]
+            if not workers:
+                wait_reason = "No workers online and accepting work."
+            elif not eligible:
+                wait_reason = "All available workers are blocked after repeated failures on this job."
+            elif not any(_can_run(pending, w.capabilities, request.app.state.manifest) for w in eligible):
+                wait_reason = (f"No available worker matches Blender {pending.blender_version}, "
+                               f"{pending.engine or 'scene engine'} and the requested device. "
+                               "GPU requests require a successful worker probe.")
     names = {w.id: w.name for w in session.exec(select(Worker))}
     tile_rows, final = [], None
     if info.mode == "tiled":
@@ -211,6 +229,7 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
         # Row 0 is the bottom of the image; show the top row first.
         tile_rows = [sorted(grid[r], key=lambda c: c["tile"].col) for r in sorted(grid, reverse=True)]
     return {
+        "wait_reason": wait_reason,
         "tile_rows": tile_rows,
         "final": final,
         "job": info,

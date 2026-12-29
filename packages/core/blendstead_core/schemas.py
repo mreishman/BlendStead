@@ -4,9 +4,22 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
+
+
+def normalize_device(value: str) -> str:
+    parts = [part.strip().upper() for part in value.split(",")]
+    if len(parts) == 1 and parts[0] in ("AUTO", "CPU", "GPU"):
+        return parts[0]
+    if not set(parts) <= {"OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"}:
+        raise ValueError("Use AUTO, CPU, GPU or comma-separated Cycles GPU backends")
+    return ",".join(dict.fromkeys(parts))
+
+
+CyclesDevice = Annotated[str, AfterValidator(normalize_device)]
+
 
 WORKER_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 
@@ -298,6 +311,7 @@ class JobCreate(BaseModel):
     # None: the farm's default. copy_subfolder: folder inside it (default: the job name).
     copy_frames: bool | None = None
     copy_subfolder: str | None = Field(default=None, max_length=200)
+    cycles_device: CyclesDevice = "AUTO"
     engine: Engine | None = None  # default: the scene's engine
     samples: int | None = Field(default=None, ge=1)
     resolution_pct: int | None = Field(default=None, ge=1, le=1000)
@@ -357,6 +371,16 @@ class TaskKind(StrEnum):
 
 
 class RenderSettings(BaseModel):
+    def resolve_cycles_device(self, backends: list[str]) -> str | None:
+        """Return a probed backend, CPU, or None if this worker cannot run the job."""
+        policy = self.cycles_device
+        if policy == "CPU":
+            return "CPU"
+        if policy in ("AUTO", "GPU"):
+            return backends[0] if backends else ("CPU" if policy == "AUTO" else None)
+        return next((b for b in policy.split(",") if b in backends), None)
+
+    cycles_device: CyclesDevice = "AUTO"
     engine: Engine | None = None
     output_format: OutputFormat = "PNG"
     image: ImageOptions | None = None
