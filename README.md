@@ -221,7 +221,7 @@ Build the extension once (any Blender 4.2 or later):
 blender --command extension build --source-dir addon/blendstead_submitter --output-dir dist
 ```
 
-In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.6.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
+In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.9.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
 
 The panel is in **Render Properties > BlendStead**; **File > Submit to BlendStead** does the same.
 - **Package:**

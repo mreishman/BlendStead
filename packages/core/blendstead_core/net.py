@@ -7,7 +7,9 @@ import ssl
 from functools import cache
 from urllib.parse import urlparse
 
-USER_AGENT = "BlendStead/0.2 (+local render farm)"
+from . import __version__
+
+USER_AGENT = f"BlendStead/{__version__} (+local render farm)"
 
 # Official blender.org release folder first, then official mirrors listed on
 # blender.org/download/mirrors. Each must contain the same Blender{X.Y}/ folders.

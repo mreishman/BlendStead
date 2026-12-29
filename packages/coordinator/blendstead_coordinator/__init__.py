@@ -1,3 +1,3 @@
 """BlendStead coordinator."""
 
-__version__ = "0.2.0"
+from blendstead_core import __version__ as __version__

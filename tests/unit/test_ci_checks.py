@@ -2,15 +2,30 @@
 import hashlib
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
+
+from blendstead_core import __version__
 
 CI = Path(__file__).resolve().parents[2] / "ci"
 
 
 def run_check(script, arg, cwd):
     return subprocess.run([sys.executable, CI / script, arg], cwd=cwd, capture_output=True, text=True)
+
+
+def test_workspace_release_versions():
+    root = CI.parent
+    workspace = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert workspace["project"]["version"] == __version__
+    result = run_check("check_tag.py", f"v{__version__}", root)
+    assert result.returncode == 0, result.stderr
+    for name in ("cli", "coordinator", "mcp", "worker"):
+        path = root / "packages" / name / "pyproject.toml"
+        package = tomllib.loads(path.read_text(encoding="utf-8"))
+        assert f"blendstead-core=={__version__}" in package["project"]["dependencies"]
 
 
 def test_tag_requires_matching_package_and_extension_versions(tmp_path):

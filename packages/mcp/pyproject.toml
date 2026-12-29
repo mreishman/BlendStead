@@ -1,10 +1,10 @@
 [project]
 name = "blendstead-mcp"
-version = "0.5.0"
+version = "0.9.0"
 description = "MCP server that lets AI agents drive a BlendStead render farm"
 requires-python = ">=3.12"
 dependencies = [
-    "blendstead-core",
+    "blendstead-core==0.9.0",
     "mcp>=1.10",
 ]
 

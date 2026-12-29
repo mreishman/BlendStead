@@ -25,6 +25,7 @@ from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
+from blendstead_core import __version__
 from blendstead_core.client import FarmAPIError, FarmClient
 from blendstead_core.frames import parse_frame_range
 from blendstead_core.schemas import (
@@ -137,7 +138,7 @@ def project_summary(p: ProjectInfo) -> dict[str, Any]:
 
 
 def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
-    server = MCPServer("blendstead", instructions=INSTRUCTIONS, version="0.5.0")
+    server = MCPServer("blendstead", instructions=INSTRUCTIONS, version=__version__)
     state: dict[str, FarmClient] = {}
 
     def farm() -> FarmClient:

@@ -1,6 +1,6 @@
 [project]
 name = "blendstead-workspace"
-version = "0.1.0"
+version = "0.9.0"
 description = "BlendStead: a local Blender render farm (workspace root)"
 requires-python = ">=3.12"
 dependencies = [
