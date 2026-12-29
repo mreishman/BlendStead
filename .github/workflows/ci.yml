@@ -119,3 +119,101 @@ jobs:
           uv pip check --python "$python"
           "$python" -I -c 'import blendstead_core, blendstead_worker, blendstead_coordinator, blendstead_mcp, blendstead_cli'
           "$python" -I ci/smoke.py "$bin"
+
+  native:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - name: Freeze tested wheels and verify extracted archive
+        shell: bash
+        run: |
+          uv export --locked --no-dev --no-emit-workspace --no-hashes -o constraints.txt > /dev/null
+          uv venv --python 3.14 .freeze
+          py=.freeze/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=.freeze/Scripts/python.exe; fi
+          "$py" ci/check_hashes.py dist
+          uv pip install --python "$py" -c constraints.txt dist/*.whl 'pyinstaller>=6.17,<7'
+          export VERSION=$("$py" -c 'import tomllib; print(tomllib.load(open("addon/blendstead_submitter/blender_manifest.toml","rb"))["version"])')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUNDLE_PYTHON=$py" >> "$GITHUB_ENV"
+          "$py" ci/freeze.py
+          "$py" ci/verify_bundle.py artifacts/*
+      - if: runner.os == 'Windows'
+        run: dotnet tool install --tool-path .tools wix --version 5.0.2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Build native installers and checksums
+        shell: bash
+        run: '"$BUNDLE_PYTHON" ci/package_native.py'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ runner.os }}
+          path: artifacts/
+          if-no-files-found: error
+
+  verify-native:
+    needs: native
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, format: msi}
+          - {os: macos-latest, format: pkg}
+          - {os: ubuntu-24.04, format: deb}
+          - {os: ubuntu-24.04, format: rpm}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-${{ runner.os }}
+          path: artifacts
+      - run: python ci/check_hashes.py artifacts
+      - run: python -m pip install psutil
+      - name: Verify portable archive on a fresh runner
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then archive=(artifacts/*.zip); else archive=(artifacts/*.tar.gz); fi
+          python ci/verify_bundle.py "${archive[0]}"
+      - name: Install and verify MSI
+        if: matrix.format == 'msi'
+        shell: pwsh
+        run: |
+          $msi = (Get-Item artifacts/*.msi).FullName
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode) { exit $p.ExitCode }
+          python ci/verify_bundle.py "$env:ProgramFiles\BlendStead"
+      - name: Install and verify Unix package
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          case "${{ matrix.format }}" in
+            pkg) sudo installer -pkg artifacts/*.pkg -target / ;;
+            deb) sudo dpkg -i artifacts/*.deb ;;
+            rpm) sudo apt-get update
+                 sudo apt-get install -y rpm
+                 sudo rpm -i artifacts/*.rpm ;;
+          esac
+          python ci/verify_bundle.py /opt/blendstead

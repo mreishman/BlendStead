@@ -19,6 +19,8 @@ ADDON_ID = __package__
 FORMATS = ("PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER")
 FORMAT_NAMES = {"PNG": "PNG", "JPEG": "JPEG", "TIFF": "TIFF", "WEBP": "WebP", "OPEN_EXR": "OpenEXR",
                 "OPEN_EXR_MULTILAYER": "OpenEXR Multilayer"}
+# Blender 5.0 evaluates property annotations in a separate namespace.
+FORMAT_ITEMS = [(fmt, FORMAT_NAMES[fmt], "") for fmt in FORMATS]
 DEPTHS = {"PNG": ("8", "16"), "TIFF": ("8", "16"), "OPEN_EXR": ("16", "32"), "OPEN_EXR_MULTILAYER": ("16", "32")}
 
 
@@ -120,7 +122,7 @@ class BlendSteadSceneSettings(bpy.types.PropertyGroup):
                           description="Include this scene when submitting chosen scenes")
     output_format: EnumProperty(
         name="Format",
-        items=[(f, FORMAT_NAMES[f], "") for f in FORMATS]
+        items=FORMAT_ITEMS
         + [("SCENE", "Scene's format", "Use the format set in each scene's Output Properties")],
         default="PNG",
     )
