@@ -546,6 +546,7 @@ blendstead/
 | **9. GitHub Actions and package releases** | Automate cross-platform tests, builds and installation checks for every distribution in §15. Publish the tested artifacts from approved version tags. | A pull request produces downloadable builds without publishing. A failed check blocks release. An approved tag publishes all packages and checksums for the same version. |
 | **10. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
 | **11. Per-job operating system** | Add a worker OS selector to the dashboard, Blender add-on, CLI, API and MCP. Offer Any OS (default for new and existing jobs), Windows only, macOS only and Linux only. Enforce the selection alongside device requirements for every task and retry. | A Windows-only job waits while only macOS and Linux workers are available. The dashboard explains why it is queued. Rendering starts when an eligible Windows worker becomes available. Test the same behavior for each OS. |
+| **12. Farm queue forecast and render statistics** | Add a queue completion timeline to Jobs and a farm-wide Statistics page with frame totals, render time and throughput. | With multiple jobs and workers, the timeline shows when the last runnable job is expected to finish and identifies blocked work. Statistics count completed frames once and show elapsed time separately from total worker render time. |
 
 ### Phase 10 — Workers page details
 
@@ -553,6 +554,12 @@ blendstead/
 - **Render history** — Filter by job, scene and time range (last hour, day or week). Show completed frames, frames per active render hour, median and 95th percentile frame times, and each worker's share of completed frames. Track tiles separately. Plot throughput over time and separate setup and transfer time from rendering.
 - **Live resources** — Show the current job and frame or tile, elapsed time, CPU and GPU utilization, RAM and VRAM usage, and last heartbeat. Mark unavailable or stale readings explicitly.
 - **Reliability** — Show online time, percentage of online time spent rendering, failed attempts out of total attempts, retries and the latest error with a link to the affected job.
+
+### Phase 12 — Farm queue forecast and render statistics
+
+- **Queue completion timeline** — Show estimated time remaining and projected finish time for all running and queued jobs, with estimated finish markers for each job. Use remaining work, recent comparable render speeds, queue priority and eligible worker capacity. Account for parallel rendering and required follow-up tasks such as tile stitching and video encoding. Update the forecast when progress, priority or worker availability changes.
+- **Forecast limits** — Show paused jobs and jobs waiting for an eligible worker separately on the timeline, with the reason their finish time is unknown. Mark estimates based on limited timing history and show when an estimate was last updated.
+- **Statistics page** — Provide date-range filters and breakdowns by project, job and worker. Show completed frames and jobs, total worker render hours, elapsed time from job start to completion, frames per render hour, and failed attempts and retries. Chart frames completed and worker render hours over time. Count stitched frames once, track tiles separately, and keep historical totals available after output files are cleaned up.
 
 The MCP server can come forward to phase 3 if AI control is wanted early. It only needs the REST API.
 

@@ -54,6 +54,17 @@ def queue(http):
     return re.findall(r'class="job-name"[^>]*>([^<]+)<', html)
 
 
+def test_ended_jobs_show_latest_finish_first(http, submit, clock):
+    first, second = submit("first"), submit("second")
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    for job in (second, first):
+        http.post(f"/api/jobs/{job.id}/cancel", headers=auth).raise_for_status()
+        clock.advance(1)
+    http.cookies.set("bf_token", TOKEN)
+    html = http.get("/ui/jobs", headers=auth).text.split(">Ended<")[1]
+    assert re.findall(r'class="job-name"[^>]*>([^<]+)<', html) == ["first", "second"]
+
+
 def claimed(client, wid):
     task = client.claim(wid, wait_s=0)
     return Path(task.project.filename).stem if task else None

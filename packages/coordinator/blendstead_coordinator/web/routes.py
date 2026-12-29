@@ -164,7 +164,8 @@ def _jobs_ctx(session: Session) -> dict:
     queue = queue_order(session)
     ended = session.exec(
         select(Job).where(Job.status.not_in(IN_QUEUE))  # type: ignore[attr-defined]
-        .order_by(Job.created_at.desc()).limit(200)  # type: ignore[attr-defined]
+        .order_by(Job.finished_at.desc(), Job.created_at.desc())  # type: ignore[union-attr,attr-defined]
+        .limit(200)
     ).all()
     rows = []
     for job in (*queue, *ended):
