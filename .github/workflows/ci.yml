@@ -1,0 +1,128 @@
+name: BlendStead CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+          python-version: '3.14'
+      - run: uv sync --locked --all-packages
+      - run: uv run --no-sync pytest -q --junitxml=reports/tests.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-${{ runner.os }}
+          path: reports/
+          if-no-files-found: error
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+          python-version: '3.14'
+      - run: uv sync --locked --all-packages
+      - name: Check release versions
+        if: github.ref_type == 'tag'
+        run: uv run --no-sync python ci/check_tag.py "$GITHUB_REF_NAME"
+        shell: bash
+      - name: Build wheels and source archives
+        run: |
+          for package in core coordinator worker cli mcp; do
+            uv build --package "blendstead-$package" --out-dir "$PWD/dist"
+          done
+          test "$(ls dist/*.whl | wc -l)" -eq 5
+          test "$(ls dist/*.tar.gz | wc -l)" -eq 5
+      - name: Install Blender and verify its checksum
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libxi6 libxrender1 libxfixes3 libxxf86vm1 libsm6
+          cd "$RUNNER_TEMP"
+          base=https://download.blender.org/release/Blender5.2
+          archive=blender-5.2.3-linux-x64.tar.xz
+          curl --retry 3 -fsSLO "$base/$archive"
+          curl --retry 3 -fsSLO "$base/blender-5.2.3.sha256"
+          grep -F "$archive" blender-5.2.3.sha256 | sha256sum -c -
+          tar -xf "$archive"
+          echo "$RUNNER_TEMP/blender-5.2.3-linux-x64" >> "$GITHUB_PATH"
+      - name: Build, validate and load the extension
+        run: |
+          blender -b --factory-startup --command extension build --source-dir addon/blendstead_submitter --output-dir dist
+          blender -b --factory-startup --command extension validate dist/*.zip
+          blender -b --factory-startup --python-exit-code 1 --python ci/check_extension.py -- dist/*.zip
+      - name: Render and compare frames
+        shell: bash
+        run: uv run --no-sync python ci/blender_e2e.py blender 2>&1 | tee blender.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-log
+          path: blender.log
+      - name: Hash the archives
+        run: cd dist && sha256sum *.whl *.tar.gz *.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        format: [wheel, source]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.7'
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - name: Install archives and test local registration
+        shell: bash
+        run: |
+          uv export --locked --no-dev --no-emit-workspace --no-hashes -o constraints.txt > /dev/null
+          uv venv --python 3.14 .verify
+          bin=.verify/bin
+          python="$bin/python"
+          if [[ "$RUNNER_OS" == Windows ]]; then bin=.verify/Scripts; python="$bin/python.exe"; fi
+          "$python" ci/check_hashes.py dist
+          if [[ "${{ matrix.format }}" == wheel ]]; then files=(dist/*.whl); else files=(dist/*.tar.gz); fi
+          uv pip install --python "$python" -c constraints.txt "${files[@]}"
+          uv pip check --python "$python"
+          "$python" -I -c 'import blendstead_core, blendstead_worker, blendstead_coordinator, blendstead_mcp, blendstead_cli'
+          "$python" -I ci/smoke.py "$bin"
