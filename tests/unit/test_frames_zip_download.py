@@ -1,6 +1,7 @@
 import hashlib
 import io
 import zipfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -140,8 +141,9 @@ def test_render_progress():
     p = RenderProgress(total_frames=2)
     p.feed("Fra:1 Mem:12.3M | Time:00:01.0 | Sample 16/32")
     assert p.fraction == pytest.approx(0.25)
-    saved = p.feed("Saved: 'C:\\out\\frame_0001.png'")
-    assert saved is not None and saved.name == "frame_0001.png"
+    expected = Path.cwd() / "out" / "frame_0001.png"
+    saved = p.feed(f"Saved: '{expected}'")
+    assert saved == expected
     assert p.fraction == pytest.approx(0.5)
     p.feed("Fra:2 Mem:12M | Rendering 32 / 64 samples")
     assert p.fraction == pytest.approx(0.75)

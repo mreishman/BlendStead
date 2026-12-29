@@ -62,14 +62,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libxi6 libxrender1 libxfixes3 libxxf86vm1 libsm6
-          cd "$RUNNER_TEMP"
-          base=https://download.blender.org/release/Blender5.2
-          archive=blender-5.2.3-linux-x64.tar.xz
-          curl --retry 3 -fsSLO "$base/$archive"
-          curl --retry 3 -fsSLO "$base/blender-5.2.3.sha256"
-          grep -F "$archive" blender-5.2.3.sha256 | sha256sum -c -
-          tar -xf "$archive"
-          echo "$RUNNER_TEMP/blender-5.2.3-linux-x64" >> "$GITHUB_PATH"
+          uv run --no-sync python ci/install_blender.py
       - name: Build, validate and load the extension
         run: |
           blender -b --factory-startup --command extension build --source-dir addon/blendstead_submitter --output-dir dist

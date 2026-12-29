@@ -203,7 +203,8 @@ def test_cli_storage_and_keep(http, auth, app, settings, clock, monkeypatch):
 # --------------------------------------------------------------------------- HTTPS
 
 
-def test_self_signed_certificate_and_pinning(tmp_path):
+def test_self_signed_certificate_and_pinning(tmp_path, monkeypatch):
+    monkeypatch.setattr("socket.gethostname", lambda: "x" * 63)
     cert, key = ensure_self_signed(tmp_path / "tls")
     assert ensure_self_signed(tmp_path / "tls") == (cert, key)  # made once
     fp = fingerprint(cert)

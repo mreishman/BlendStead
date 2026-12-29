@@ -39,7 +39,8 @@ def ensure_self_signed(folder: Path, extra_names: list[str] | None = None) -> tu
     except Exception:
         pass
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"BlendStead on {host}")])
+    # The display name has a 64-character limit. Keep full DNS names in the SAN.
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "BlendStead")])
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()
