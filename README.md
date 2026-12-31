@@ -306,7 +306,15 @@ Open **Actions → BlendStead CI** and select a successful run for the commit yo
 
 Extract the downloaded artifact first. Run `python ci/check_hashes.py <extracted-folder>` from this repository to verify a distribution or native artifact. Keep the four commands and their `_internal` folder together when unpacking a portable build. The installers place them in `C:\Program Files\BlendStead` on Windows or `/opt/blendstead` on Linux and macOS.
 
-CI builds are unsigned. Version tags must match all five Python package versions and the Blender extension. The build workflow does not publish to PyPI or create a GitHub Release.
+CI builds are unsigned. Version tags must match all five Python package versions and the Blender extension. PyPI publishing is not configured.
+
+### GitHub Release approval
+
+Before enabling publication, create the repository environment named `release` in GitHub Settings. Configure required reviewers and restrict deployment to version tags. GitHub environments require this repository configuration to enforce reviewer approval.
+
+For a dry run, run **BlendStead CI** manually with publication disabled, which is the default. To publish, select the existing version tag, enable publication, and confirm the manual hardware tests in the roadmap passed. Every automated job must succeed, including macOS. After environment approval, the release job verifies checksums and uploads the exact artifacts from that run without rebuilding them. A cancelled capacity-limited job does not count as successful verification.
+
+The release workflow creates a GitHub Release for the selected tag. It does not create tags or upload Python packages to PyPI.
 
 ## Licence
 
