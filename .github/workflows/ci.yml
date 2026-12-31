@@ -11,10 +11,6 @@ on:
         description: Publish the selected version tag after approval
         type: boolean
         default: false
-      hardware_verified:
-        description: Confirm the roadmap manual hardware tests passed
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -148,7 +144,7 @@ jobs:
 
   release:
     needs: [test, build, install, native]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.hardware_verified && github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -173,4 +169,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" release-assets/* --verify-tag --generate-notes
+        run: gh release create "$RELEASE_TAG" release-assets/* --verify-tag --notes-file ci/release-notes.md

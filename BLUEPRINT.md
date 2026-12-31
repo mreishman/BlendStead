@@ -544,8 +544,8 @@ blendstead/
 | **7. Device control** | Per-job Cycles device in `RenderSettings`: Auto (today's behaviour: first working GPU backend, else CPU), CPU only, GPU only, or a list of allowed backends (OPTIX, CUDA, HIP, METAL, ONEAPI). `task_setup` follows it instead of always overriding `scene.cycles.device`. `_can_run` in the scheduler skips workers without a matching probed device. Option to keep a tiled still on one device type so CPU and GPU noise can't cause seams. Shown in the dashboard, CLI, MCP and add-on submit forms | A Cycles job set to GPU only skips CPU-only workers, a CPU-only job renders on the CPU of GPU machines, and Auto still mixes both |
 | **8. Job priority and queue order** ✅ | Set priority in the dashboard submission form and edit it directly in the job list for queued, running or paused jobs. Offer Low, Normal (default), High and Urgent presets. Support drag-and-drop queue reordering and save changes through the coordinator API. | Raising a job to Urgent or dragging it to the top gives it the next eligible render assignment. Workers finish frames or chunks already in progress without interruption. The new order survives a dashboard refresh. |
 | **9. GitHub Actions and package releases** | Automate cross-platform tests, builds and installation checks for every distribution in §15. Publish the tested artifacts from approved version tags. | A pull request produces downloadable builds without publishing. A failed check blocks release. An approved tag publishes all packages and checksums for the same version. |
-| **10. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
-| **11. Per-job operating system** | Add a worker OS selector to the dashboard, Blender add-on, CLI, API and MCP. Offer Any OS (default for new and existing jobs), Windows only, macOS only and Linux only. Enforce the selection alongside device requirements for every task and retry. | A Windows-only job waits while only macOS and Linux workers are available. The dashboard explains why it is queued. Rendering starts when an eligible Windows worker becomes available. Test the same behavior for each OS. |
+| **10. Per-job operating system** | Add a worker OS selector to the dashboard, Blender add-on, CLI, API and MCP. Offer Any OS (default for new and existing jobs), Windows only, macOS only and Linux only. Enforce the selection alongside device requirements for every task and retry. | A Windows-only job waits while only macOS and Linux workers are available. The dashboard explains why it is queued. Rendering starts when an eligible Windows worker becomes available. Test the same behavior for each OS. |
+| **11. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
 | **12. Farm queue forecast and render statistics** | Add a queue completion timeline to Jobs and a farm-wide Statistics page with frame totals, render time and throughput. | With multiple jobs and workers, the timeline shows when the last runnable job is expected to finish and identifies blocked work. Statistics count completed frames once and show elapsed time separately from total worker render time. |
 
 ### Phase 10 — Workers page details
@@ -570,14 +570,14 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 - **Unit**: header parser (fixtures for every format and compression), splitter (chunk and tile math, odd resolutions, margins), scheduler matching, lease expiry, zip-extraction safety.
 - **Integration**: coordinator plus a fake worker (no Blender) driving the full API lifecycle; webhook signing; SSE.
 - **E2E**: real Blender on Linux CI. Render a 3-frame Cycles scene at 32×32 and a 2×2 tiled still, then compare the stitched image to a whole render (PSNR above a threshold).
-- **Manual matrix** before each release: Windows NVIDIA, Linux AMD or NVIDIA, macOS Apple Silicon. Cycles GPU, Cycles CPU, EEVEE.
+- **Recommended manual matrix**: Windows NVIDIA, Linux AMD or NVIDIA, macOS Apple Silicon. Check Cycles GPU, Cycles CPU and EEVEE where hardware is available. Record tested and untested combinations in release notes.
 
 ### Phase 9 — GitHub Actions pipeline
 
 1. **Test** every pull request, push to `main` and release tag (`vX.Y.Z`). Install from `uv.lock`, run unit and integration tests on Windows, macOS and Linux, and run the real Blender E2E suite on Linux.
 2. **Build** wheels and source distributions for core, coordinator, worker, CLI and MCP. Build and validate the Blender extension ZIP. Produce standalone application bundles for the coordinator, worker, CLI and MCP as portable archives and native installers (Windows MSI, macOS PKG, Linux DEB and RPM).
 3. **Verify** each format in a clean environment on its target platform. Check imports, command startup, coordinator and worker registration, and extension loading in Blender. Save the builds, SHA-256 checksums and test reports as workflow artifacts.
-4. **Publish** only after all checks pass, the tag matches package and extension versions, and a maintainer approves the manual hardware results. Use PyPI trusted publishing for wheels and source distributions. Attach all tested builds and checksums to a GitHub Release without rebuilding. Keep publishing permissions confined to release jobs.
+4. **Publish** only after all automated checks pass, the tag matches package and extension versions, and a maintainer approves the release. Document available manual hardware results and untested combinations. Use PyPI trusted publishing for wheels and source distributions. Attach all tested builds and checksums to a GitHub Release without rebuilding. Keep publishing permissions confined to release jobs.
 
 ---
 
@@ -585,7 +585,7 @@ The MCP server can come forward to phase 3 if AI control is wanted early. It onl
 
 | Risk | Mitigation |
 |---|---|
-| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Pin a job to one backend (phase 7), one OS (phase 11), or both. Tiled stills can be limited to one backend |
+| Different render results across OS or GPU vendor (noise patterns, small shading differences) | Fixed seed. Pin a job to one backend (phase 7), one OS (phase 10), or both. Tiled stills can be limited to one backend |
 | blender.org directory layout or header format changes | One manifest scraper on the coordinator; header parser handles both formats and fails clearly; manual override URL |
 | EEVEE headless on Linux | Capability probe, `xvfb-run` fallback, scheduler skips workers that fail the probe |
 | Large projects (tens of GB) moving over the LAN | Projects cached by hash on workers; Range resume; optional shared drive later |

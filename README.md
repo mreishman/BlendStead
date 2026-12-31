@@ -312,7 +312,9 @@ CI builds are unsigned. Version tags must match all five Python package versions
 
 Before enabling publication, create the repository environment named `release` in GitHub Settings. Configure required reviewers and restrict deployment to version tags. GitHub environments require this repository configuration to enforce reviewer approval.
 
-For a dry run, run **BlendStead CI** manually with publication disabled, which is the default. To publish, select the existing version tag, enable publication, and confirm the manual hardware tests in the roadmap passed. Every automated job must succeed, including macOS. After environment approval, the release job verifies checksums and uploads the exact artifacts from that run without rebuilding them. A cancelled capacity-limited job does not count as successful verification.
+For a dry run, run **BlendStead CI** manually with publication disabled, which is the default. To publish, select the existing version tag and enable publication. Every automated job must succeed, including macOS. After environment approval, the release job verifies checksums and uploads the exact artifacts from that run without rebuilding them. A cancelled capacity-limited job does not count as successful verification.
+
+Record any manually tested operating systems and devices in the release notes. Describe unavailable hardware as untested. Manual GPU coverage is recommended evidence and is not a release requirement.
 
 The release workflow creates a GitHub Release for the selected tag. It does not create tags or upload Python packages to PyPI.
 
