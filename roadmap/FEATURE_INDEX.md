@@ -1,0 +1,65 @@
+# Feature index
+
+Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap.json).
+
+| ID | Feature | Target | Priority | Status | Dependencies |
+|---|---|---|---|---|---|
+| BS-001 | [Worker BlendStead version](0.11.0.md) | 0.11.0 | high | planned | — |
+| BS-002 | [Worker benchmarks and history](0.11.0.md) | 0.11.0 | high | planned | — |
+| BS-003 | [Live worker telemetry](0.11.0.md) | 0.11.0 | high | planned | — |
+| BS-004 | [Frame provenance and durable statistics](0.12.0.md) | 0.12.0 | critical | planned | — |
+| BS-005 | [Farm Statistics and queue forecast](0.12.0.md) | 0.12.0 | critical | planned | BS-002, BS-004 |
+| BS-006 | [Dashboard responsiveness](0.12.0.md) | 0.12.0 | critical | planned | — |
+| BS-007 | [Basic output validation](0.12.0.md) | 0.12.0 | critical | planned | BS-004 |
+| BS-008 | [Worker compatibility warnings](0.12.0.md) | 0.12.0 | high | planned | BS-001 |
+| BS-009 | [Storage and farm health overview](0.12.0.md) | 0.12.0 | high | planned | BS-004 |
+| BS-010 | [Submission preflight](0.12.0.md) | 0.12.0 | high | planned | BS-005, BS-008, BS-009 |
+| BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
+| BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
+| BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
+| BS-014 | [Performance-aware scheduling](0.13.0.md) | 0.13.0 | high | planned | BS-002, BS-005, BS-013 |
+| BS-015 | [Failure diagnostics and bounded retry](0.13.0.md) | 0.13.0 | critical | planned | BS-007, BS-008, BS-013 |
+| BS-016 | [Worker profiles and recurring availability](0.14.0.md) | 0.14.0 | high | planned | BS-013 |
+| BS-017 | [Idle, application and resource policies](0.14.0.md) | 0.14.0 | high | planned | BS-003, BS-016 |
+| BS-018 | [Desktop tray controls](0.14.0.md) | 0.14.0 | medium | planned | BS-016, BS-017 |
+| BS-019 | [Worker outage recovery and output spool](0.14.0.md) | 0.14.0 | critical | planned | BS-004, BS-007, BS-015 |
+| BS-020 | [Multi-GPU device allocation](0.15.0.md) | 0.15.0 | high | planned | BS-003, BS-013, BS-017 |
+| BS-021 | [Memory-aware scheduling and configuration benchmarks](0.15.0.md) | 0.15.0 | high | planned | BS-014, BS-015, BS-020 |
+| BS-022 | [Cross-platform reference rendering](0.15.0.md) | 0.15.0 | high | planned | BS-004, BS-007, BS-020 |
+| BS-023 | [Coordinator restart and output reconciliation](0.15.0.md) | 0.15.0 | critical | planned | BS-019 |
+| BS-024 | [Caching and bandwidth controls](0.15.0.md) | 0.15.0 | high | planned | BS-019, BS-014 |
+| BS-025 | [Individual worker authentication](0.16.0.md) | 0.16.0 | critical | planned | BS-008 |
+| BS-026 | [Granular API and MCP permissions](0.16.0.md) | 0.16.0 | critical | planned | BS-025 |
+| BS-027 | [Audit history and secure command protocol](0.16.0.md) | 0.16.0 | critical | planned | BS-025, BS-026 |
+| BS-028 | [Remote worker updates and rollback](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-023 |
+| BS-029 | [Centralized configuration and diagnostics](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-016 |
+| BS-030 | [Docker and TrueNAS deployment](0.17.0.md) | 0.17.0 | high | planned | BS-025 |
+| BS-031 | [Backup, job snapshots and restoration](0.17.0.md) | 0.17.0 | critical | planned | BS-023, BS-027 |
+| BS-032 | [Wake, sleep and shutdown](0.18.0.md) | 0.18.0 | high | planned | BS-016, BS-027 |
+| BS-033 | [Energy-aware scheduling and estimates](0.18.0.md) | 0.18.0 | medium | planned | BS-014, BS-032, BS-004 |
+| BS-034 | [Optional shared NAS transport](0.19.0.md) | 0.19.0 | high | planned | BS-024, BS-025, BS-031 |
+| BS-035 | [Content-addressed assets and incremental uploads](0.19.0.md) | 0.19.0 | high | planned | BS-004, BS-024, BS-031 |
+| BS-036 | [Project archive and storage lifecycle](0.19.0.md) | 0.19.0 | high | planned | BS-031, BS-035 |
+| BS-037 | [Project collections and revisions](0.20.0.md) | 0.20.0 | high | planned | BS-004, BS-035, BS-036 |
+| BS-038 | [Selective re-render and merged output revisions](0.20.0.md) | 0.20.0 | critical | planned | BS-011, BS-012, BS-037, BS-007 |
+| BS-039 | [Presets, templates and batch submissions](0.20.0.md) | 0.20.0 | high | planned | BS-010, BS-012, BS-037 |
+| BS-040 | [Job dependencies and production workflows](0.21.0.md) | 0.21.0 | high | planned | BS-037, BS-039, BS-023 |
+| BS-041 | [Progressive render workflow](0.21.0.md) | 0.21.0 | high | planned | BS-040, BS-021 |
+| BS-042 | [Simulation and baking feasibility](0.21.0.md) | 0.21.0 | medium | planned | BS-040, BS-035 |
+| BS-043 | [Render passes, view layers and cameras](0.22.0.md) | 0.22.0 | high | planned | BS-038, BS-040 |
+| BS-044 | [Distributed compositing feasibility](0.22.0.md) | 0.22.0 | medium | planned | BS-043, BS-040 |
+| BS-045 | [Distributed sample rendering feasibility](0.22.0.md) | 0.22.0 | medium | planned | BS-022, BS-043 |
+| BS-046 | [Advanced video and shot assembly](0.22.0.md) | 0.22.0 | high | planned | BS-038, BS-040 |
+| BS-047 | [Visual and temporal quality checks](0.23.0.md) | 0.23.0 | high | planned | BS-007, BS-022, BS-038 |
+| BS-048 | [Visual comparison and cross-worker review](0.23.0.md) | 0.23.0 | high | planned | BS-047, BS-022 |
+| BS-049 | [Advanced diagnostics and safe recovery policies](0.24.0.md) | 0.24.0 | high | planned | BS-015, BS-023, BS-047, BS-026 |
+| BS-050 | [Optional local AI and visual assistance](0.24.0.md) | 0.24.0 | medium | planned | BS-048, BS-049 |
+| BS-051 | [Automation interface parity audit](0.24.0.md) | 0.24.0 | high | planned | BS-026, BS-040, BS-049 |
+| BS-052 | [Scale, resilience and production readiness](0.25.0.md) | 0.25.0 | critical | planned | BS-006, BS-023, BS-031, BS-036, BS-049 |
+| BS-053 | [Functional monitoring and mobile UI](0.25.0.md) | 0.25.0 | medium | planned | BS-005, BS-006, BS-009, BS-048 |
+| BS-054 | [Private VPN and location-aware remote workers](FUTURE.md) | 0.26.0 | low | deferred | BS-025, BS-027, BS-024, BS-022 |
+| BS-055 | [Managed GCP cloud bursting](FUTURE.md) | 0.27.0 | low | deferred | BS-054, BS-031, BS-049 |
+| BS-056 | [Multi-cloud and advanced autoscaling](FUTURE.md) | 0.28.0 | low | deferred | BS-055, BS-014, BS-033 |
+| BS-057 | [Non-Blender compute extension research](FUTURE.md) | 0.29.0 | low | deferred | BS-040, BS-026, BS-027 |
+| BS-058 | [Optional final stabilization milestone](FUTURE.md) | 0.30.0 | low | deferred | BS-052 |
+| BS-059 | [Stable release readiness review](FUTURE.md) | 1.0.0 | low | deferred | BS-052 |

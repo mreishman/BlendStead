@@ -1,0 +1,1527 @@
+{
+  "schema_version": 1,
+  "updated": "2027-01-01",
+  "product": "BlendStead",
+  "planning_scope": "0.12.0–0.25.0 baseline, flexible minor releases; 0.11.0 retained as prior planned milestone",
+  "priorities": [
+    "critical",
+    "high",
+    "medium",
+    "low"
+  ],
+  "statuses": [
+    "planned",
+    "in_progress",
+    "blocked",
+    "done",
+    "deferred"
+  ],
+  "principles": [
+    "Local-first, mixed-OS Blender render farm; optional cloud, optional local AI, no mandatory internet/cloud account at runtime beyond explicitly requested external downloads.",
+    "Functionality, responsiveness, reliability and data integrity outrank cosmetic appearance. Prioritize practical local rendering, production workflows, visual QA and MCP automation. GCP and multi-cloud are deferred and never gate local releases.",
+    "Use stable feature IDs; move target versions rather than renumber IDs. Minor releases add functionality, patch releases fix bugs; use alpha/beta for high-risk work. No release dates are committed.",
+    "All releases: maintain documented mixed-version compatibility, additive/defaulted API fields and safe database migrations with backup/restore; explicitly gate unsupported features rather than silently ignoring restrictions.",
+    "All releases: API, CLI, MCP and Blender add-on parity where applicable, scoped permissions, local overrides, clear error messages, accessible functional UI, release docs and verified packages.",
+    "All releases: unit/integration tests, OS CI, representative real-Blender tests where feasible, regression and fault-injection tests; document measured vs untested hardware and performance. Test security and data integrity before release.",
+    "Preserve accepted validated frames, immutable provenance and job generations; never silently overwrite or lower fidelity. Retry only missing/invalid outputs unless explicit revision requested.",
+    "Remote updates and power management are opt-in, drain and flush by default; local controls override coordinator automation. Optional AI is advisory unless separately authorized; never auto-change quality.",
+    "Feasibility features require evidence and a go/no-go decision; an unsupported prototype is not a shipped capability. Multi-user studio accounts, native public internet exposure, multiple coordinators, commercial editions and visual workflow node editor are not committed."
+  ],
+  "release_gate": [
+    "All targeted features have acceptance criteria and tests with evidence; deferred or split work has an updated target/status.",
+    "No critical security, data-loss or render correctness regressions; migrations and compatibility tested.",
+    "Update README/API/client docs and release notes; package versions and tested artifacts follow existing CI release policy.",
+    "Record measured performance and known limitations, distinguish hardware-specific untested configurations."
+  ],
+  "releases": [
+    {
+      "version": "0.11.0",
+      "title": "Worker visibility",
+      "objective": "Existing Phase 11 scope; baseline dependency for the expanded plan.",
+      "status": "planned"
+    },
+    {
+      "version": "0.12.0",
+      "title": "Farm intelligence",
+      "objective": "Measure farm performance and keep the dashboard responsive under load.",
+      "status": "planned"
+    },
+    {
+      "version": "0.13.0",
+      "title": "Scheduling and job control",
+      "objective": "Allocate work intelligently and make partial submissions practical.",
+      "status": "planned"
+    },
+    {
+      "version": "0.14.0",
+      "title": "Worker availability and outage recovery",
+      "objective": "Make shared workstations safe to use and survive connectivity loss.",
+      "status": "planned"
+    },
+    {
+      "version": "0.15.0",
+      "title": "Hardware optimization and restart recovery",
+      "objective": "Use hardware efficiently and detect cross-platform render differences early.",
+      "status": "planned"
+    },
+    {
+      "version": "0.16.0",
+      "title": "Security foundations",
+      "objective": "Establish authorization, worker identity and auditability before remote management.",
+      "status": "planned"
+    },
+    {
+      "version": "0.17.0",
+      "title": "Centralized farm management",
+      "objective": "Manage installation, upgrades and recovery across local machines.",
+      "status": "planned"
+    },
+    {
+      "version": "0.18.0",
+      "title": "Power and energy management",
+      "objective": "Respect user availability and optimize local electricity usage.",
+      "status": "planned"
+    },
+    {
+      "version": "0.19.0",
+      "title": "Storage and assets",
+      "objective": "Reduce duplicated storage and transfers while protecting project data.",
+      "status": "planned"
+    },
+    {
+      "version": "0.20.0",
+      "title": "Projects and revisions",
+      "objective": "Manage productions and replace only the frames that need revision.",
+      "status": "planned"
+    },
+    {
+      "version": "0.21.0",
+      "title": "Production automation",
+      "objective": "Coordinate dependent jobs and repeatable preview-to-final workflows.",
+      "status": "planned"
+    },
+    {
+      "version": "0.22.0",
+      "title": "Advanced rendering and post-processing",
+      "objective": "Expand Blender rendering and output capabilities with feasibility gates.",
+      "status": "planned"
+    },
+    {
+      "version": "0.23.0",
+      "title": "Visual quality assurance",
+      "objective": "Identify visual artifacts and cross-platform inconsistencies.",
+      "status": "planned"
+    },
+    {
+      "version": "0.24.0",
+      "title": "Intelligent automation and optional local AI",
+      "objective": "Diagnose, advise and safely recover without requiring AI or internet access.",
+      "status": "planned"
+    },
+    {
+      "version": "0.25.0",
+      "title": "Local production readiness",
+      "objective": "Harden scalability and usability; prioritize function over appearance.",
+      "status": "planned"
+    },
+    {
+      "version": "0.26.0",
+      "title": "Private remote workers",
+      "objective": "Extend the local farm over private networks without public exposure.",
+      "status": "deferred"
+    },
+    {
+      "version": "0.27.0",
+      "title": "Managed GCP rendering",
+      "objective": "Optional manually approved cloud bursting; not a local-release dependency.",
+      "status": "deferred"
+    },
+    {
+      "version": "0.28.0",
+      "title": "Advanced cloud and additional providers",
+      "objective": "Explore budget-aware autoscaling and provider portability.",
+      "status": "deferred"
+    },
+    {
+      "version": "0.29.0",
+      "title": "Non-Blender compute feasibility",
+      "objective": "Research controlled task extensions without committing to arbitrary code execution.",
+      "status": "deferred"
+    },
+    {
+      "version": "0.30.0",
+      "title": "Final stabilization",
+      "objective": "Optional additional stabilization milestone before 1.0.",
+      "status": "deferred"
+    },
+    {
+      "version": "1.0.0",
+      "title": "Stable release",
+      "objective": "Consider after explicit production-readiness review; not a promised date.",
+      "status": "deferred"
+    }
+  ],
+  "features": [
+    {
+      "id": "BS-001",
+      "target_version": "0.11.0",
+      "title": "Worker BlendStead version",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Report actual running worker package/build at registration and after restart; persist nullable version and return via workers API.",
+        "Show version separately from cached Blender versions, retain last reported version offline, and display Unknown for legacy workers."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI/MCP worker listings",
+      "acceptance_criteria": [
+        "Mixed-version registration succeeds; an upgraded worker displays its new version after reconnect."
+      ],
+      "testing": [
+        "Registration, migration, offline and upgrade tests."
+      ]
+    },
+    {
+      "id": "BS-002",
+      "target_version": "0.11.0",
+      "title": "Worker benchmarks and history",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Benchmark identical scene, engine, settings and Blender version; compare median times against farm median or selected reference.",
+        "Expose sortable speed and throughput, frame/tile counts, per-job/scene/time history, median/p95, setup versus transfer/render time, reliability and last error; keep benchmarks separate from live stats."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "30s versus 60s reference shows 2x; missing/incomparable results unranked; completed frames and tile counts are distinct."
+      ],
+      "testing": [
+        "Deterministic benchmark fixtures, missing data and stats aggregation tests."
+      ]
+    },
+    {
+      "id": "BS-003",
+      "target_version": "0.11.0",
+      "title": "Live worker telemetry",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Report current task/frame, elapsed time, CPU/GPU utilization, RAM/VRAM and heartbeat; track online time, active time and retry rates.",
+        "Show unsupported and stale telemetry explicitly rather than treating it as zero."
+      ],
+      "interfaces": "Worker, dashboard, API",
+      "acceptance_criteria": [
+        "Worker cards correctly reflect active, idle, offline and unsupported data."
+      ],
+      "testing": [
+        "Platform adapters with fake telemetry, stale heartbeat and task transition tests."
+      ]
+    },
+    {
+      "id": "BS-004",
+      "target_version": "0.12.0",
+      "title": "Frame provenance and durable statistics",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Persist accepted output identity, scene/frame/layer as applicable, source job/revision, worker ID, OS, Blender version, BlendStead version, GPU/device/backend, settings fingerprint, render/setup/transfer times and output checksum where available.",
+        "Retain minimal accounting after output cleanup; distinguish unique finished frames, tiles, attempts, worker hours and wall time."
+      ],
+      "interfaces": "Coordinator database, API, worker",
+      "acceptance_criteria": [
+        "Retries and stitched stills do not double-count frames; historical totals survive cleanup; older records can show unknown provenance."
+      ],
+      "testing": [
+        "Migration, retry, tile, cleanup and mixed-version tests."
+      ]
+    },
+    {
+      "id": "BS-005",
+      "target_version": "0.12.0",
+      "title": "Farm Statistics and queue forecast",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-002",
+        "BS-004"
+      ],
+      "requirements": [
+        "Add date/project/job/worker filters and charts for frames, finished jobs, worker hours, elapsed time, throughput and failure/retry rates.",
+        "Estimate queue and per-job completion using comparable speeds, priorities, eligible capacity, parallel work and merge/encode tasks; identify paused/blocked work, low-confidence estimates and last update."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "Changing progress, priority or worker availability refreshes forecast; blocked jobs have reasons rather than false completion dates."
+      ],
+      "testing": [
+        "Fake-clock multi-worker scheduling and aggregation fixtures, UI tests."
+      ]
+    },
+    {
+      "id": "BS-006",
+      "target_version": "0.12.0",
+      "title": "Dashboard responsiveness",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Measure navigation and API latency during active renders; remove blocking work from request paths, batch/coalesce live events, paginate large lists and use bounded caching.",
+        "Retain lightweight Jinja/JS architecture unless measured evidence supports replacing it; preserve live actions."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "Record before/after p50/p95 navigation and API latency on a repeatable active-render workload; regressions investigated before release."
+      ],
+      "testing": [
+        "Concurrent render/heartbeat/upload and navigation stress test; SSE reconnect regression."
+      ]
+    },
+    {
+      "id": "BS-007",
+      "target_version": "0.12.0",
+      "title": "Basic output validation",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004"
+      ],
+      "requirements": [
+        "Verify expected frames, readable files, format, dimensions and checksums; mark invalid outputs separately and prevent them from satisfying task completion.",
+        "Expose basic validation status and support retry of missing/invalid frames only."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "A corrupted frame and missing frame are flagged, while valid frames are preserved."
+      ],
+      "testing": [
+        "Truncated images, wrong dimensions, duplicate and missing frame fixtures."
+      ]
+    },
+    {
+      "id": "BS-008",
+      "target_version": "0.12.0",
+      "title": "Worker compatibility warnings",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-001"
+      ],
+      "requirements": [
+        "Compare reported BlendStead versions and documented protocol/capability requirements; distinguish Unknown, mismatch and confirmed incompatible.",
+        "Warn before dispatching work requiring unsupported behavior; do not reject compatible mixed versions merely for being different."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "Legacy and newer workers have clear warnings; incompatible capabilities never silently ignore job restrictions."
+      ],
+      "testing": [
+        "Mixed-version and capability-gating tests."
+      ]
+    },
+    {
+      "id": "BS-009",
+      "target_version": "0.12.0",
+      "title": "Storage and farm health overview",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004"
+      ],
+      "requirements": [
+        "Show disk capacity and usage by projects, results, temporary files, caches and retained revisions where available; report health of database, coordinator, worker connections and bottlenecks.",
+        "Add non-destructive cleanup preview and low-disk warning; protect active work."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "Low disk and stale worker conditions are visible; cleanup preview never claims active/referenced files are removable."
+      ],
+      "testing": [
+        "Disk-full simulations, stale heartbeat and cleanup preview tests."
+      ]
+    },
+    {
+      "id": "BS-010",
+      "target_version": "0.12.0",
+      "title": "Submission preflight",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-005",
+        "BS-008",
+        "BS-009"
+      ],
+      "requirements": [
+        "Check project health, missing assets, eligible hardware, Blender availability, estimated storage and duration; explain blocking versus advisory findings.",
+        "Allow preview of settings without queuing; estimates include uncertainty and unknowns."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "Missing assets and unavailable eligible devices are reported with actionable reasons before submission."
+      ],
+      "testing": [
+        "Preflight schema, validation and compatibility fixtures."
+      ]
+    },
+    {
+      "id": "BS-011",
+      "target_version": "0.13.0",
+      "title": "Non-contiguous frames and scene selection",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-007"
+      ],
+      "requirements": [
+        "Represent normalized inclusive frame intervals and individual frames, exclusions and frame step; reject invalid ranges and deduplicate overlaps without filling gaps.",
+        "Preserve scene-specific frame ranges and add visual timeline selection; use identical semantics across submit interfaces, retries, progress and download manifests.",
+        "Standalone partial output sequences must not be silently encoded as complete animations."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "A single submission for 1-200,500-750 schedules exactly 451 unique frames; retries never render the excluded gap."
+      ],
+      "testing": [
+        "Parser boundaries/overlaps, negative Blender frame support where valid, step semantics, scenes, CLI/API/add-on parity and output numbering tests."
+      ]
+    },
+    {
+      "id": "BS-012",
+      "target_version": "0.13.0",
+      "title": "Editable jobs and configuration cloning foundation",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-011",
+        "BS-004"
+      ],
+      "requirements": [
+        "Edit queued job frame selection, settings, output locations, worker assignment and priority without re-uploading; use optimistic concurrency.",
+        "Scheduling-only changes preserve completed frames; render-affecting changes create a new settings generation or require explicit invalidation; never overwrite accepted results silently."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Queued edits rebuild only unstarted compatible tasks; conflicting edits and unsafe running changes are rejected or drained first."
+      ],
+      "testing": [
+        "Concurrent edit, lease and output provenance regression tests."
+      ]
+    },
+    {
+      "id": "BS-013",
+      "target_version": "0.13.0",
+      "title": "Worker groups and assignment",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-008"
+      ],
+      "requirements": [
+        "Create named worker groups and allow job allowlists/exclusions, individual worker selection and group assignment.",
+        "Enforce OS, device, capability, availability and explicit manual constraints on all render/retry/follow-up tasks; explain blocked matches."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "A worker outside the group cannot claim the restricted job; an eligible worker can."
+      ],
+      "testing": [
+        "Eligibility matrix and group change tests."
+      ]
+    },
+    {
+      "id": "BS-014",
+      "target_version": "0.13.0",
+      "title": "Performance-aware scheduling",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-002",
+        "BS-005",
+        "BS-013"
+      ],
+      "requirements": [
+        "Learn comparable per-worker render speed; dynamically size unstarted chunks including smaller tail chunks; account for setup/cache and preserve leased work.",
+        "Provide Automatic, Maximum Performance, Priority First, Deadline and Manual strategies; deadline is optional and never overrides hard constraints. Background and Energy Saver extend this in later releases.",
+        "Expose strategy, estimated finish and why a worker is idle; avoid starvation and excessive chunk splitting."
+      ],
+      "interfaces": "Coordinator, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Simulation with mixed-speed workers improves makespan versus fixed chunks on the same workload; deadline conflicts and idle reasons visible."
+      ],
+      "testing": [
+        "Fake-clock scheduler simulations, fairness, priority, tail and lease invariants."
+      ]
+    },
+    {
+      "id": "BS-015",
+      "target_version": "0.13.0",
+      "title": "Failure diagnostics and bounded retry",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-007",
+        "BS-008",
+        "BS-013"
+      ],
+      "requirements": [
+        "Classify known failures (OOM, assets, crash, network, incompatible settings); distinguish stalled render from slow render using progress and configurable timeouts.",
+        "Preserve good outputs, retry only unfinished work, isolate job-specific failing workers and report remaining retry budget; quality-changing fallbacks require approval."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "OOM reassigns to an eligible worker without lowering quality; a legitimate long frame is not automatically classified as stalled solely by duration."
+      ],
+      "testing": [
+        "Injected errors, stall/slow fixtures, retry exhaustion and duplicate output protection."
+      ]
+    },
+    {
+      "id": "BS-016",
+      "target_version": "0.14.0",
+      "title": "Worker profiles and recurring availability",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-013"
+      ],
+      "requirements": [
+        "Profiles: dedicated, workstation, gaming, overnight, energy saver, manual and custom; support weekday/time windows and timezone/DST handling.",
+        "Configurable drain versus stop policy; local pause/override wins over coordinator automation; show availability reason and next transition."
+      ],
+      "interfaces": "Worker, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "A worker finishes its chunk at scheduled stop by default and takes no new work; local pause remains effective."
+      ],
+      "testing": [
+        "Schedule/DST, override, draining and restart tests."
+      ]
+    },
+    {
+      "id": "BS-017",
+      "target_version": "0.14.0",
+      "title": "Idle, application and resource policies",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-003",
+        "BS-016"
+      ],
+      "requirements": [
+        "Opt-in idle detection and selected application/process rules, CPU/memory/temperature thresholds where supported; use Background strategy.",
+        "Stop accepting work when user returns; optionally stop current chunk with completed-output preservation; disclose unsupported OS sensors and never collect unrelated private process data."
+      ],
+      "interfaces": "Worker, dashboard, API",
+      "acceptance_criteria": [
+        "A configured gaming application or returning user blocks new tasks; missing sensor yields Unknown rather than unsafe action."
+      ],
+      "testing": [
+        "Mock OS adapters, hysteresis, local override, sensor missing tests."
+      ]
+    },
+    {
+      "id": "BS-018",
+      "target_version": "0.14.0",
+      "title": "Desktop tray controls",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-016",
+        "BS-017"
+      ],
+      "requirements": [
+        "Provide lightweight local tray/status UI for progress, pause, resume, availability and supported resource telemetry; headless workers remain supported."
+      ],
+      "interfaces": "Worker desktop, dashboard status",
+      "acceptance_criteria": [
+        "Local pause works without dashboard and is reflected by coordinator."
+      ],
+      "testing": [
+        "Windows/macOS/Linux capability smoke tests; unsupported desktop environments documented."
+      ]
+    },
+    {
+      "id": "BS-019",
+      "target_version": "0.14.0",
+      "title": "Worker outage recovery and output spool",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004",
+        "BS-007",
+        "BS-015"
+      ],
+      "requirements": [
+        "Persist completed frames and task identity in a bounded local spool; retry uploads with backoff/checksums after reconnect.",
+        "Allow only bounded offline continuation under explicit lease policy; reject or quarantine stale/conflicting outputs and protect accepted output generations."
+      ],
+      "interfaces": "Worker, coordinator, API",
+      "acceptance_criteria": [
+        "Connection loss after rendering but before upload preserves frames; reconnect uploads once or safely reconciles conflict."
+      ],
+      "testing": [
+        "Network loss, worker restart, full spool, expired lease and stale-upload tests."
+      ]
+    },
+    {
+      "id": "BS-020",
+      "target_version": "0.15.0",
+      "title": "Multi-GPU device allocation",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-003",
+        "BS-013",
+        "BS-017"
+      ],
+      "requirements": [
+        "Discover stable device IDs, allocate/reserve GPUs individually, run independent tasks concurrently where supported and allow compatible multi-device rendering.",
+        "Avoid double-booking GPUs; respect per-job backend and user reservations; account for shared CPU/RAM and host capacity."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Two independent GPUs can render two jobs without device overlap; reserved GPU cannot be assigned."
+      ],
+      "testing": [
+        "Fake inventory, concurrent claims, device removal and real hardware smoke matrix."
+      ]
+    },
+    {
+      "id": "BS-021",
+      "target_version": "0.15.0",
+      "title": "Memory-aware scheduling and configuration benchmarks",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-014",
+        "BS-015",
+        "BS-020"
+      ],
+      "requirements": [
+        "Track available RAM/VRAM and observed scene resource estimates with uncertainty; use thresholds and avoid known incompatible allocations.",
+        "Benchmark representative frames for alternative render configurations and compare runtime, memory, quality and output size without automatically reducing fidelity."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, worker",
+      "acceptance_criteria": [
+        "A known insufficient-VRAM worker is skipped; missing estimates are visible; configuration comparisons are reproducible."
+      ],
+      "testing": [
+        "OOM history, memory limits, fallback policy and benchmark fixtures."
+      ]
+    },
+    {
+      "id": "BS-022",
+      "target_version": "0.15.0",
+      "title": "Cross-platform reference rendering",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004",
+        "BS-007",
+        "BS-020"
+      ],
+      "requirements": [
+        "Render identical representative frames on selected Windows/macOS/Linux and device/backend combinations using fixed settings, seed and consistent color management.",
+        "Compare exposure, color, structural similarity and tolerances against a chosen reference; account for noise and report metadata; provide per-job compatible-worker restriction or warning.",
+        "Do not infer a mismatch solely from operating system or GPU type."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "A deliberate lighting change is flagged; an acceptable noisy reference is not automatically blocked; same-frame comparisons are traceable to worker/settings."
+      ],
+      "testing": [
+        "Synthetic exposure/color/noise fixtures and optional real OptiX/CUDA/Metal/CPU matrix."
+      ]
+    },
+    {
+      "id": "BS-023",
+      "target_version": "0.15.0",
+      "title": "Coordinator restart and output reconciliation",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-019"
+      ],
+      "requirements": [
+        "Recover persisted leases/task generations on restart; reconcile worker reports and existing output manifests/checksums idempotently.",
+        "Prevent late writers and conflicting attempts from overwriting accepted results; reconstruct missing state only from validated provenance or require user review."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API",
+      "acceptance_criteria": [
+        "Coordinator restart during render preserves accepted frames and resumes missing work without duplicate publication."
+      ],
+      "testing": [
+        "Crash at claim/upload/commit, restart, orphan output and stale attempt tests."
+      ]
+    },
+    {
+      "id": "BS-024",
+      "target_version": "0.15.0",
+      "title": "Caching and bandwidth controls",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-019",
+        "BS-014"
+      ],
+      "requirements": [
+        "Add configurable transfer concurrency and rate limits; prioritize result upload over background prefetch; predict upcoming assets and cache affinity.",
+        "Resume supported transfers and apply bounded LRU eviction without deleting in-use cache entries."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API",
+      "acceptance_criteria": [
+        "Concurrent downloads respect caps, output uploads are not starved, and cache eviction cannot remove active project assets."
+      ],
+      "testing": [
+        "Interrupted transfer, cap, priority and cache pin tests."
+      ]
+    },
+    {
+      "id": "BS-025",
+      "target_version": "0.16.0",
+      "title": "Individual worker authentication",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-008"
+      ],
+      "requirements": [
+        "Add approved enrollment, unique worker credentials, rotation and revocation; require transport protection for sensitive operations.",
+        "Migrate shared-token workers through explicit compatibility policy; prevent unapproved or revoked workers from claiming/uploading."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API",
+      "acceptance_criteria": [
+        "Revoked credentials fail; enrolled workers reconnect with own identity; upgrade path is documented and tested."
+      ],
+      "testing": [
+        "Authentication, migration, revocation, impersonation and TLS tests."
+      ]
+    },
+    {
+      "id": "BS-026",
+      "target_version": "0.16.0",
+      "title": "Granular API and MCP permissions",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-025"
+      ],
+      "requirements": [
+        "Introduce scoped revocable credentials for monitor, submitter, production, operator, administrator and custom scopes.",
+        "Enforce authorization in API endpoints, not only UI; reserve destructive, power and update actions for explicitly granted scopes."
+      ],
+      "interfaces": "API, dashboard, CLI, MCP",
+      "acceptance_criteria": [
+        "Read-only token cannot submit or alter workers; production tokens cannot perform ungranted admin actions."
+      ],
+      "testing": [
+        "Authorization matrix and CLI/MCP parity tests."
+      ]
+    },
+    {
+      "id": "BS-027",
+      "target_version": "0.16.0",
+      "title": "Audit history and secure command protocol",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-025",
+        "BS-026"
+      ],
+      "requirements": [
+        "Record actor, time, action, target and outcome for enrollment, auth failures, config and privileged actions without storing secrets.",
+        "Design authenticated, bounded, replay-resistant worker commands with capability negotiation and explicit acknowledgement; allow local policy refusal."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API",
+      "acceptance_criteria": [
+        "Unauthorized/replayed commands rejected; audit entries identify privileged actions without credentials."
+      ],
+      "testing": [
+        "Replay, tampering, audit redaction and permission tests."
+      ]
+    },
+    {
+      "id": "BS-028",
+      "target_version": "0.17.0",
+      "title": "Remote worker updates and rollback",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-027",
+        "BS-023"
+      ],
+      "requirements": [
+        "From dashboard update one or multiple local workers using approved version/artifact and verified integrity; drain by default, restart and verify reconnect.",
+        "Support staged rollout, explicit opt-in automatic idle updates, failure/rollback where installation supports it, and visible compatibility/status; never execute arbitrary update URLs."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "Active render drains; a failed update safely rolls back or leaves clear recovery instructions; unauthorized token cannot update."
+      ],
+      "testing": [
+        "Fake installers, signature/checksum rejection, drain, reconnect, rollback and OS packaging tests."
+      ]
+    },
+    {
+      "id": "BS-029",
+      "target_version": "0.17.0",
+      "title": "Centralized configuration and diagnostics",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-027",
+        "BS-016"
+      ],
+      "requirements": [
+        "Manage permitted worker configuration, remote restart, cache purge and diagnostic bundles; show applied/pending state and allow local override.",
+        "Do not expose arbitrary shell; redact tokens and personal information in diagnostics."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, worker",
+      "acceptance_criteria": [
+        "Config change is acknowledged; protected local override stays active; remote restart does not discard completed output."
+      ],
+      "testing": [
+        "Command lifecycle, redaction, cache pin and permission tests."
+      ]
+    },
+    {
+      "id": "BS-030",
+      "target_version": "0.17.0",
+      "title": "Docker and TrueNAS deployment",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-025"
+      ],
+      "requirements": [
+        "Publish versioned tested coordinator container images with persistent data volume, healthcheck and documented backup/upgrade procedure; support offline runtime after image acquisition.",
+        "Document TrueNAS SCALE app/Compose examples, explicit coordinator URL for workers, permissions and NAS dataset management; preserve PyPI/native options."
+      ],
+      "interfaces": "CI, packaging, docs",
+      "acceptance_criteria": [
+        "Fresh container and upgrade preserve database, token and outputs; test clean restart and documented deployment."
+      ],
+      "testing": [
+        "Container smoke, volume persistence, migration and release artifact checks."
+      ]
+    },
+    {
+      "id": "BS-031",
+      "target_version": "0.17.0",
+      "title": "Backup, job snapshots and restoration",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-023",
+        "BS-027"
+      ],
+      "requirements": [
+        "Schedule consistent SQLite/config backups and job snapshots with settings, progress, dependencies and output references; optional output backup with manifest.",
+        "Verify integrity, protect/encrypt sensitive backup material as appropriate, document restore and recovery point limitations; test restore to clean coordinator."
+      ],
+      "interfaces": "Coordinator, dashboard, API, CLI",
+      "acceptance_criteria": [
+        "Restored job resumes missing work with validated available outputs; corrupt or incomplete backup fails clearly."
+      ],
+      "testing": [
+        "Backup under writes, corruption, restore and retention tests."
+      ]
+    },
+    {
+      "id": "BS-032",
+      "target_version": "0.18.0",
+      "title": "Wake, sleep and shutdown",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-016",
+        "BS-027"
+      ],
+      "requirements": [
+        "Opt-in per-worker Wake-on-LAN, sleep/shutdown policies with capability detection; allow manual and job-driven actions only on permitted hardware.",
+        "Drain and flush uploads before sleep/shutdown; local user override wins; prevent repeated wake/sleep loops and require explicit authorization."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "An opted-in supported worker wakes when eligible work appears; unsupported hardware is explained; no active output is lost during normal shutdown."
+      ],
+      "testing": [
+        "Fake power adapters, authorization, drain and manual hardware matrix."
+      ]
+    },
+    {
+      "id": "BS-033",
+      "target_version": "0.18.0",
+      "title": "Energy-aware scheduling and estimates",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-014",
+        "BS-032",
+        "BS-004"
+      ],
+      "requirements": [
+        "Add Energy Saver strategy, configured electricity tariffs, preferred rendering hours and measured power where supported or labeled estimates.",
+        "Report energy/cost by job and worker; balance power policy with deadlines and hard constraints, never wake unapproved workers."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "A configured cheaper time window influences eligible scheduling; missing power readings show estimates/unknowns."
+      ],
+      "testing": [
+        "Tariff/timezone, policy conflicts and cost calculations."
+      ]
+    },
+    {
+      "id": "BS-034",
+      "target_version": "0.19.0",
+      "title": "Optional shared NAS transport",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-024",
+        "BS-025",
+        "BS-031"
+      ],
+      "requirements": [
+        "Support configured shared storage with per-worker path mapping for Windows/macOS/Linux; verify content checksums, ownership and atomic publication.",
+        "Maintain HTTP fallback, coordinator as authority, no shared SQLite database on worker mounts; restrict traversal and never accept arbitrary remote paths."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API",
+      "acceptance_criteria": [
+        "Workers with and without NAS render the same project; mount outage falls back or blocks safely without data loss."
+      ],
+      "testing": [
+        "Path traversal, mount failures, mixed OS mappings and concurrent publication tests."
+      ]
+    },
+    {
+      "id": "BS-035",
+      "target_version": "0.19.0",
+      "title": "Content-addressed assets and incremental uploads",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004",
+        "BS-024",
+        "BS-031"
+      ],
+      "requirements": [
+        "Hash external assets and project manifests; upload only missing/changed content; verify all hashes and safely reconstruct projects.",
+        "Reference-aware retention across revisions and active jobs, atomic manifests, recover interrupted transfer; packed .blend updates may still transfer the whole file."
+      ],
+      "interfaces": "Coordinator, worker, API, CLI, MCP, add-on",
+      "acceptance_criteria": [
+        "Two revisions with unchanged assets store one copy; deleting one leaves the other renderable; changed assets upload exactly once."
+      ],
+      "testing": [
+        "Dedup, manifest corruption, simultaneous upload/GC, path safety and resume tests."
+      ]
+    },
+    {
+      "id": "BS-036",
+      "target_version": "0.19.0",
+      "title": "Project archive and storage lifecycle",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-031",
+        "BS-035"
+      ],
+      "requirements": [
+        "Archive selected revisions, outputs, settings, history and manifests; verify restore and clearly distinguish archival from deletion.",
+        "Offer storage dashboard breakdown, reference-aware cleanup preview and retention controls; never remove live or pinned references."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Archived project restores with verified assets; removing one revision cannot break another."
+      ],
+      "testing": [
+        "Archive/restore, pinning, disk-full and cleanup race tests."
+      ]
+    },
+    {
+      "id": "BS-037",
+      "target_version": "0.20.0",
+      "title": "Project collections and revisions",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-004",
+        "BS-035",
+        "BS-036"
+      ],
+      "requirements": [
+        "Organize jobs by project/episode/shot and immutable project revisions; aggregate progress/ETA and preserve lineage, settings and output references.",
+        "Allow compare and rollback without changing accepted older revision data."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, add-on",
+      "acceptance_criteria": [
+        "Multiple jobs roll up to project; creating a new revision leaves previous renders reproducible."
+      ],
+      "testing": [
+        "Schema migration, aggregate progress, immutable revision and rollback tests."
+      ]
+    },
+    {
+      "id": "BS-038",
+      "target_version": "0.20.0",
+      "title": "Selective re-render and merged output revisions",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-011",
+        "BS-012",
+        "BS-037",
+        "BS-007"
+      ],
+      "requirements": [
+        "Upload revised .blend and choose shots, scenes or disjoint frame ranges; keep original output numbering and create a new output manifest using existing compatible frames plus replacement frames.",
+        "Validate fps, dimensions, format, color/settings and timeline compatibility; flag intentional mixing and require approval where visual compatibility is uncertain.",
+        "Publish full sequence only after all required frames validate; optionally re-encode full video; preserve previous revisions and allow rollback."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "For 1,000-frame project, 1-200,500-750 renders 451 frames, preserves 549, and produces a complete ordered 1,000-frame revision without modifying original."
+      ],
+      "testing": [
+        "Range overlap, incomplete/invalid frames, settings mismatch, mixed provenance, failed replacement and rollback tests."
+      ]
+    },
+    {
+      "id": "BS-039",
+      "target_version": "0.20.0",
+      "title": "Presets, templates and batch submissions",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-010",
+        "BS-012",
+        "BS-037"
+      ],
+      "requirements": [
+        "Save/import/export/clone render presets, farm defaults and project overrides; template jobs with settings, restrictions, QA and output policy.",
+        "Submit multiple .blend files with shared and individual settings; validate each, report partial failures and support idempotent submission."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "Batch accepts valid files and reports invalid ones; cloned settings and overrides match explicit precedence; no credentials in exported presets."
+      ],
+      "testing": [
+        "Round-trip presets, validation, duplicate requests and UI/client parity tests."
+      ]
+    },
+    {
+      "id": "BS-040",
+      "target_version": "0.21.0",
+      "title": "Job dependencies and production workflows",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-037",
+        "BS-039",
+        "BS-023"
+      ],
+      "requirements": [
+        "Build validated acyclic job dependencies and reusable workflows for preview, approval, final render, quality validation, encoding and NAS export.",
+        "Provide manual or authorized external AI approval, watch-folder automation with stable-file checks, cancellation/retry behavior and idempotent submission; no visual node editor required."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Final render waits for approved preview; dependency failures explain blocked jobs; duplicate watch events create one submission."
+      ],
+      "testing": [
+        "DAG cycles, failure/cancel propagation, approvals, restart and watch-folder tests."
+      ]
+    },
+    {
+      "id": "BS-041",
+      "target_version": "0.21.0",
+      "title": "Progressive render workflow",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-040",
+        "BS-021"
+      ],
+      "requirements": [
+        "Support separately configured preview and final renders with optional representative frames; approval policy; preserve distinct outputs and quality settings."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "Rejecting preview prevents final job; approved preview starts final without treating preview frames as final."
+      ],
+      "testing": [
+        "Settings isolation, approval and workflow tests."
+      ]
+    },
+    {
+      "id": "BS-042",
+      "target_version": "0.21.0",
+      "title": "Simulation and baking feasibility",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "feasibility",
+      "dependencies": [
+        "BS-040",
+        "BS-035"
+      ],
+      "requirements": [
+        "Investigate Blender physics, particles, fluid and other cache dependencies by version; define supported bake tasks with validated cache manifests and downstream dependencies.",
+        "Do not split sequential simulations across workers unless correctness is demonstrated."
+      ],
+      "interfaces": "Worker, coordinator, API, dashboard",
+      "acceptance_criteria": [
+        "Document supported/unsupported cases and demonstrate a representative bake feeding a render with reproducible cache; if infeasible, record limitation instead of claiming support."
+      ],
+      "testing": [
+        "Small real-Blender fixture and cache corruption/retry tests."
+      ]
+    },
+    {
+      "id": "BS-043",
+      "target_version": "0.22.0",
+      "title": "Render passes, view layers and cameras",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-038",
+        "BS-040"
+      ],
+      "requirements": [
+        "Allow explicitly supported independent layers, passes, cameras and scenes with distinct output identities; support selective replacement where compositing contracts allow.",
+        "Preserve multilayer EXR metadata, dependencies and color pipeline; prevent accidental overwrites."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP, add-on",
+      "acceptance_criteria": [
+        "Two layers/cameras have distinct outputs; replacement does not change unrelated layers."
+      ],
+      "testing": [
+        "Real-Blender render pass, EXR and output naming tests."
+      ]
+    },
+    {
+      "id": "BS-044",
+      "target_version": "0.22.0",
+      "title": "Distributed compositing feasibility",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "feasibility",
+      "dependencies": [
+        "BS-043",
+        "BS-040"
+      ],
+      "requirements": [
+        "Evaluate separate render, denoise, composite and color-grading stages with explicit dependency manifests; compare against native full-frame output.",
+        "Keep unsupported effects on original Blender path; only enable verified combinations."
+      ],
+      "interfaces": "Worker, coordinator, API",
+      "acceptance_criteria": [
+        "Representative supported composition matches agreed tolerance; unsupported pipelines are documented and rejected or routed to baseline."
+      ],
+      "testing": [
+        "Real-Blender comparison across supported versions."
+      ]
+    },
+    {
+      "id": "BS-045",
+      "target_version": "0.22.0",
+      "title": "Distributed sample rendering feasibility",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "feasibility",
+      "dependencies": [
+        "BS-022",
+        "BS-043"
+      ],
+      "requirements": [
+        "Investigate independent Cycles sample batches, seed independence, accumulation precision, adaptive sampling, passes and denoising.",
+        "Compare quality and end-to-end speed to standard full-frame/tile rendering; no production mode unless correctness and practical benefit are demonstrated."
+      ],
+      "interfaces": "Research, worker prototype",
+      "acceptance_criteria": [
+        "Publish reproducible experiment and go/no-go decision with quality and timing evidence."
+      ],
+      "testing": [
+        "Fixed-scene sample merge experiment and reference metrics."
+      ]
+    },
+    {
+      "id": "BS-046",
+      "target_version": "0.22.0",
+      "title": "Advanced video and shot assembly",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-038",
+        "BS-040"
+      ],
+      "requirements": [
+        "Optional FFmpeg integration with capability discovery; configurable supported H.264/H.265/AV1/VP9/ProRes, quality/bitrate, audio sync, alpha where supported and multiple resolutions.",
+        "Re-encode existing verified frames without re-render; assemble ordered shots with explicit fps/color/audio handling; retain existing Blender encoder path."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Re-encoding uses no Blender render tasks; unsupported codecs explain availability; assembly respects order and timestamps."
+      ],
+      "testing": [
+        "Encoder capability, missing frames, audio sync, alpha and codec smoke tests."
+      ]
+    },
+    {
+      "id": "BS-047",
+      "target_version": "0.23.0",
+      "title": "Visual and temporal quality checks",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-007",
+        "BS-022",
+        "BS-038"
+      ],
+      "requirements": [
+        "Add configurable Disabled, Basic, Standard, Strict and Custom modes; analyze lighting, color, noise, black patches, missing textures, tile seams, flicker and unexpected changes using deterministic checks where possible.",
+        "Use scene cuts, camera movement, expected animation and noise context; flag uncertain cases for review rather than destructive automatic repair."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Deliberate exposure shift, tile seam and flicker flagged; legitimate cut not treated as automatic failure."
+      ],
+      "testing": [
+        "Synthetic and representative real-render datasets; false-positive/negative evaluation."
+      ]
+    },
+    {
+      "id": "BS-048",
+      "target_version": "0.23.0",
+      "title": "Visual comparison and cross-worker review",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-047",
+        "BS-022"
+      ],
+      "requirements": [
+        "Provide side-by-side/overlay/difference viewer with frame/worker/backend provenance, confidence and configurable tolerances; compare same-frame cross-platform references.",
+        "Review suspected macOS/Metal versus Windows/OptiX/CUDA lighting shifts and recommend compatible worker restrictions or selected frame revision."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "A seeded mismatch is visible and links to exact affected frames; user can initiate selective repair without changing unaffected outputs."
+      ],
+      "testing": [
+        "Known difference fixtures, tolerance settings, review and re-render handoff tests."
+      ]
+    },
+    {
+      "id": "BS-049",
+      "target_version": "0.24.0",
+      "title": "Advanced diagnostics and safe recovery policies",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-015",
+        "BS-023",
+        "BS-047",
+        "BS-026"
+      ],
+      "requirements": [
+        "Expose automation levels Manual, Advisory, Safe Recovery (recommended default), Optimization and Autonomous approved workflows.",
+        "Use deterministic error classification and bounded retries first; recommend optimization of samples/resolution/device/assignment but require explicit approval for quality-changing edits; maintain audit trail."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Safe policy fixes known low-risk errors without degrading quality; disabled/Advisory mode performs no automatic edits; actions are traceable."
+      ],
+      "testing": [
+        "Policy matrix, failure injection, authorization and audit tests."
+      ]
+    },
+    {
+      "id": "BS-050",
+      "target_version": "0.24.0",
+      "title": "Optional local AI and visual assistance",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-048",
+        "BS-049"
+      ],
+      "requirements": [
+        "Optional local Ollama/LM Studio-compatible integration for diagnostic explanations, visual artifact and geometry review, and external-agent natural-language workflows.",
+        "AI Enhanced QA mode with configurable model, resource limits and uncertainty; default off, no required cloud service or dashboard chatbot; treat output as advisory unless separately authorized."
+      ],
+      "interfaces": "Coordinator, optional local model, dashboard, API, MCP",
+      "acceptance_criteria": [
+        "Farm works with no model installed/network; local model failures degrade safely; AI flags can be reviewed without overwriting frames."
+      ],
+      "testing": [
+        "Fake local endpoint, timeout, invalid responses, resource contention and no-AI tests."
+      ]
+    },
+    {
+      "id": "BS-051",
+      "target_version": "0.24.0",
+      "title": "Automation interface parity audit",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-026",
+        "BS-040",
+        "BS-049"
+      ],
+      "requirements": [
+        "Audit all applicable dashboard capabilities against REST, CLI, MCP and add-on requirements; expose production, diagnostics, QA, stats and worker management within scopes.",
+        "Document intentional omissions and safety boundaries; MCP tools return structured status, errors and stable IDs."
+      ],
+      "interfaces": "API, CLI, MCP, dashboard, add-on",
+      "acceptance_criteria": [
+        "External agent can submit, monitor, diagnose, validate and revise a production using scoped credentials without administrator permissions."
+      ],
+      "testing": [
+        "End-to-end agent-style API/CLI/MCP contract tests."
+      ]
+    },
+    {
+      "id": "BS-052",
+      "target_version": "0.25.0",
+      "title": "Scale, resilience and production readiness",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-006",
+        "BS-023",
+        "BS-031",
+        "BS-036",
+        "BS-049"
+      ],
+      "requirements": [
+        "Run large queue/load and multi-OS regression tests; profile database, API, events, transfer and storage pressure; test interrupted uploads, disk-full, process crash, restart and backup restore.",
+        "Document measured limits, reproducible workloads and unresolved issues; preserve backwards-compatible migrations and tested release artifacts."
+      ],
+      "interfaces": "CI, coordinator, worker, docs",
+      "acceptance_criteria": [
+        "Published test matrix includes before/after performance and failure-recovery evidence; no unresolved critical data-loss/security regression."
+      ],
+      "testing": [
+        "Automated load, fault injection, real Blender and restore drills."
+      ]
+    },
+    {
+      "id": "BS-053",
+      "target_version": "0.25.0",
+      "title": "Functional monitoring and mobile UI",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-005",
+        "BS-006",
+        "BS-009",
+        "BS-048"
+      ],
+      "requirements": [
+        "Improve navigation, mobile-friendly job/worker management, fullscreen monitor and customizable saved widgets/layouts.",
+        "Prioritize accessibility, readable data and responsive actions; visual redesign, themes and styling are lower priority and may split into a later minor release."
+      ],
+      "interfaces": "Dashboard",
+      "acceptance_criteria": [
+        "Core monitoring and job controls work at desktop and phone widths; saved layout and fullscreen view work without degrading performance."
+      ],
+      "testing": [
+        "Responsive UI, accessibility, layout persistence and load regression tests."
+      ]
+    },
+    {
+      "id": "BS-054",
+      "target_version": "0.26.0",
+      "title": "Private VPN and location-aware remote workers",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-025",
+        "BS-027",
+        "BS-024",
+        "BS-022"
+      ],
+      "requirements": [
+        "Support explicit URLs over existing private VPNs such as WireGuard/Tailscale, worker locations, latency and transfer-aware scheduling, optional site-local caches.",
+        "Manually provision remote/cloud VM as normal worker; require encrypted/authenticated transport, no public coordinator exposure or mandatory cloud dependencies."
+      ],
+      "interfaces": "Coordinator, worker, dashboard, API, docs",
+      "acceptance_criteria": [
+        "An authorized remote worker can render and disconnect safely; unauthorized worker cannot enroll; local-only installation works unchanged."
+      ],
+      "testing": [
+        "Private-network integration, latency/loss, auth and mixed-location tests."
+      ]
+    },
+    {
+      "id": "BS-055",
+      "target_version": "0.27.0",
+      "title": "Managed GCP cloud bursting",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-054",
+        "BS-031",
+        "BS-049"
+      ],
+      "requirements": [
+        "Opt-in provider interface and GCP implementation for approved VM/GPU/region profiles, manually authorized provisioning, secure enrollment, quota/capacity handling and Spot interruption recovery.",
+        "Estimate/report compute, network, disk and other costs; enforce instance/time/spend guardrails with explicit uncertainty, local-first job permissions, idle termination and emergency stop; reconcile orphan resources and clean up disks/IPs where owned.",
+        "Use least-privilege cloud identity; no secrets in logs; benchmark reference outputs and real transfer costs before enabling."
+      ],
+      "interfaces": "Optional provider module, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "A manually approved temporary VM renders eligible frames and is cleaned up after validated upload; failed provision and budget threshold stop new provisioning; no claim of guaranteed hard cloud spending cap."
+      ],
+      "testing": [
+        "Mock provider lifecycle, quota, preemption, cost/cleanup and opt-in real GCP smoke tests."
+      ]
+    },
+    {
+      "id": "BS-056",
+      "target_version": "0.28.0",
+      "title": "Multi-cloud and advanced autoscaling",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "feasibility",
+      "dependencies": [
+        "BS-055",
+        "BS-014",
+        "BS-033"
+      ],
+      "requirements": [
+        "Consider additional providers and automatic deadline/queue/budget-aware scaling only after GCP validation; preserve local-first opt-in and approved resource limits.",
+        "Include startup/transfer time, cost and quality compatibility in provider choice; reconcile external changes."
+      ],
+      "interfaces": "Optional provider module, API, dashboard",
+      "acceptance_criteria": [
+        "Provider adapter tests prove interchangeable lifecycle; autoscaling cannot bypass explicit project budget or worker policies."
+      ],
+      "testing": [
+        "Mock provider matrix, budget/race and capacity tests."
+      ]
+    },
+    {
+      "id": "BS-057",
+      "target_version": "0.29.0",
+      "title": "Non-Blender compute extension research",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "feasibility",
+      "dependencies": [
+        "BS-040",
+        "BS-026",
+        "BS-027"
+      ],
+      "requirements": [
+        "Evaluate allowlisted, sandboxed upscaling, interpolation and image processing task adapters with explicit inputs/outputs and resource limits; do not expose arbitrary shell execution.",
+        "Keep Blender as core product; decide separately whether implementation is worthwhile."
+      ],
+      "interfaces": "Research",
+      "acceptance_criteria": [
+        "Threat model, isolated proof of concept and explicit go/no-go decision documented."
+      ],
+      "testing": [
+        "Sandbox, resource and authorization prototype tests."
+      ]
+    },
+    {
+      "id": "BS-058",
+      "target_version": "0.30.0",
+      "title": "Optional final stabilization milestone",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-052"
+      ],
+      "requirements": [
+        "Reassess unresolved compatibility, scale, UX and operational gaps; split releases as necessary rather than promising a date."
+      ],
+      "interfaces": "CI, docs",
+      "acceptance_criteria": [
+        "Document remaining gaps and evidence for 1.0 review."
+      ],
+      "testing": [
+        "Regression and manual hardware matrix as applicable."
+      ]
+    },
+    {
+      "id": "BS-059",
+      "target_version": "1.0.0",
+      "title": "Stable release readiness review",
+      "priority": "low",
+      "status": "deferred",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-052"
+      ],
+      "requirements": [
+        "Review local reliability, installation, API contracts, upgrade/restore, documentation, security and supported OS/device matrix; define stable interfaces and migration policy.",
+        "Cloud and non-Blender features are optional and not prerequisites for a stable local product."
+      ],
+      "interfaces": "CI, docs",
+      "acceptance_criteria": [
+        "Explicit maintainer approval with passing release criteria and documented limitations."
+      ],
+      "testing": [
+        "Full release qualification matrix."
+      ]
+    }
+  ]
+}

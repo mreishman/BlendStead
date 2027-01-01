@@ -533,6 +533,8 @@ blendstead/
 
 ## 14. Build roadmap
 
+> **Roadmap tracking:** [ROADMAP.md](ROADMAP.md) and [roadmap.json](roadmap.json) are the authoritative release plan for 0.11 onward. The original phases below are retained as design context; later feature specifications and target versions live in [roadmap/](roadmap/FEATURE_INDEX.md).
+
 | Phase | Scope | Done when |
 |---|---|---|
 | **1. Skeleton** | Monorepo, core schemas, `.blend` header parser (both formats + compression), coordinator with SQLite, token auth, `/workers/register` + heartbeat, a basic worker that registers | Worker shows up as online in `/api/workers` |
