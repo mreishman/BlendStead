@@ -2,6 +2,7 @@
 name = "blendstead-worker"
 version = "0.10.0"
 description = "BlendStead worker agent"
+readme = { text = "# BlendStead Worker\n\nA worker agent for [BlendStead](https://github.com/mreishman/BlendStead), a local Blender render farm.\n\nThe worker connects to a coordinator, obtains Blender builds and project files, renders assigned tasks, and uploads results. It can run on the coordinator machine or another machine on the local network.\n\nInstall with `pip install blendstead-worker`, then run `blendstead-worker --token <token>`. See the [setup guide](https://github.com/mreishman/BlendStead#setup) for connection and service options.", content-type = "text/markdown" }
 requires-python = ">=3.12"
 dependencies = [
     "blendstead-core==0.10.0",
