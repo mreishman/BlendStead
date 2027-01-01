@@ -1,0 +1,50 @@
+name: Publish remaining 0.9 PyPI packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload the tested CLI and MCP 0.9.0 archives after approval
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: cli, environment: release-cli}
+          - {package: mcp, environment: release-mcp}
+    runs-on: ubuntu-24.04
+    environment: ${{ matrix.environment }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Download and verify tested CI artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v0.9.0
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          python ci/check_tag.py "$RELEASE_TAG"
+          gh run download 53080003743 --repo "$GITHUB_REPOSITORY" --name distributions --dir dist
+          python ci/check_hashes.py dist
+          mkdir upload
+          cp "dist/blendstead_${PACKAGE}-${RELEASE_TAG#v}.tar.gz" upload/
+          cp "dist/blendstead_${PACKAGE}-${RELEASE_TAG#v}-py3-none-any.whl" upload/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: upload/
