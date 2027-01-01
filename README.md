@@ -294,6 +294,29 @@ uv run pytest
 
 ## CI builds
 
+For a published version, download the installers, portable archives, Blender extension, and checksums from the [latest GitHub Release](https://github.com/mreishman/BlendStead/releases/latest). Python packages are on PyPI: [coordinator](https://pypi.org/project/blendstead-coordinator/), [worker](https://pypi.org/project/blendstead-worker/), [CLI](https://pypi.org/project/blendstead-cli/), [MCP](https://pypi.org/project/blendstead-mcp/), and [core](https://pypi.org/project/blendstead-core/). The `0.10.0` branch is in development; use the published `0.9.0` release for installation.
+
+### TrueNAS SCALE coordinator
+
+On TrueNAS SCALE 24.10 or newer, create a persistent dataset such as `/mnt/POOL/blendstead` (replace `POOL` with your pool name). In **Apps > Discover Apps > ⋮ > Install via YAML**, name the app `blendstead` and use this configuration:
+
+```yaml
+services:
+  coordinator:
+    image: python:3.12-slim
+    restart: unless-stopped
+    init: true
+    command: >
+      sh -c "pip install --no-cache-dir 'blendstead-coordinator==0.9.0'
+      && exec blendstead-coordinator --data-dir /data --no-mdns"
+    ports:
+      - "18420:8420"
+    volumes:
+      - /mnt/POOL/blendstead:/data
+```
+
+Open `http://<truenas-ip>:18420/` after starting the app. In the app shell, run `cat /data/token.txt` to retrieve the dashboard token. Give workers `--coordinator http://<truenas-ip>:18420`; mDNS is disabled in this configuration. The dataset holds the database, token, uploads, results and Blender cache, so keep it when updating the app. This example installs the pinned PyPI package at container startup and therefore requires PyPI access on startup. TrueNAS SCALE 24.04 uses a different Kubernetes-based Apps system; these YAML steps apply to 24.10 and newer.
+
 Open **Actions → BlendStead CI** and select a successful run for the commit you want. The workflow checks pull requests, pushes to `main` and version tags. It also supports manual runs.
 
 | Artifact | Contents |
@@ -322,7 +345,7 @@ The release workflow creates a GitHub Release for the selected tag. It does not 
 
 The manual workflow also offers `publish_pypi`, disabled by default. Select an existing version tag and enable it only after the tests, build, archive installs and native packages pass. Each upload waits for approval in its GitHub environment and uses PyPI trusted publishing without an API token. The job verifies the artifact hashes and uploads the wheel and source archive built by that run.
 
-The initial pending PyPI publishers are `blendstead-core` (`release`), `blendstead-coordinator` (`release-coordinator`) and `blendstead-worker` (`release-worker`). The environments require reviewer approval and allow only version tags matching `v*.*.*`. PyPI currently permits three pending projects on this account, so `blendstead-cli` and `blendstead-mcp` are not included in this upload job yet. After an initial upload converts a pending publisher to a project, register the remaining publishers with their own environments before adding them to the job. No PyPI upload happens during an ordinary CI run.
+The 0.9.0 release published all five Python distributions. Core, coordinator and worker use the tagged CI workflow; CLI and MCP were published from the verified 0.9.0 artifacts by the supplemental `pypi-remaining.yml` workflow. Before the next tagged release, authorize `ci.yml` as an additional trusted publisher for CLI and MCP and allow version tags in their release environments, then add both to its PyPI matrix. No PyPI upload happens during an ordinary CI run.
 
 ## Licence
 
