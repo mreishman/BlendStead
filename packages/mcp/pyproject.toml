@@ -2,6 +2,7 @@
 name = "blendstead-mcp"
 version = "0.10.0"
 description = "MCP server that lets AI agents drive a BlendStead render farm"
+readme = { text = "# BlendStead MCP\n\nMCP server for [BlendStead](https://github.com/mreishman/BlendStead), a local Blender render farm. Compatible AI clients can submit projects, inspect jobs and workers, and monitor rendering through a coordinator.\n\nInstall with `pip install blendstead-mcp`. See the [documentation](https://github.com/mreishman/BlendStead#readme) for setup.", content-type = "text/markdown" }
 requires-python = ">=3.12"
 dependencies = [
     "blendstead-core==0.10.0",
