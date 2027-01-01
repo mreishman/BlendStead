@@ -77,7 +77,9 @@ def test_roadmap_tracking():
             deps = ", ".join(f["dependencies"]) or "—"
             expected_index.append(f'| {f["id"]} | [{f["title"]}]({filename}) | {version} | {f["priority"]} | {f["status"]} | {deps} |')
     assert [line for line in master.splitlines() if re.match(r"\| \d+\.\d+\.\d+ \|", line)] == expected_master
-    assert [line for line in index.splitlines() if line.startswith("| BS-")] == expected_index
+    feature_index, heading, _ = index.partition("\n## GitHub issue cross-reference\n")
+    assert heading, "Missing GitHub issue cross-reference section"
+    assert [line for line in feature_index.splitlines() if line.startswith("| BS-")] == expected_index
     actual = []
     for path in docs.glob("*.md"):
         actual.extend(re.findall(r"^### (BS-\d+) —", path.read_text(encoding="utf-8"), re.MULTILINE))
@@ -94,6 +96,9 @@ def test_github_issue_references():
     assert all(isinstance(n, int) and n > 0 for n in numbers)
     assert len(set(numbers)) == len(numbers)
     index = (ROOT / "roadmap/FEATURE_INDEX.md").read_text(encoding="utf-8")
+    _, heading, cross_reference = index.partition("\n## GitHub issue cross-reference\n")
+    assert heading, "Missing GitHub issue cross-reference section"
+    expected_rows = []
     for f in features:
         n = f["github_issue"]
         assert f["github_issue_url"] == f"https://github.com/mreishman/BlendStead/issues/{n}"
@@ -101,4 +106,5 @@ def test_github_issue_references():
         assert f'priority: {f["priority"]}' in f["github_labels"]
         expected = "Future / Backlog" if f["status"] == "deferred" else f["target_version"]
         assert f["github_milestone_target"] == expected
-        assert f'| {f["id"]} | [#{n}]({f["github_issue_url"]}) | {expected} |' in index
+        expected_rows.append(f'| {f["id"]} | [#{n}]({f["github_issue_url"]}) | {expected} |')
+    assert [line for line in cross_reference.splitlines() if line.startswith("| BS-")] == expected_rows
