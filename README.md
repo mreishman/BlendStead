@@ -306,7 +306,7 @@ Open **Actions → BlendStead CI** and select a successful run for the commit yo
 
 Extract the downloaded artifact first. Run `python ci/check_hashes.py <extracted-folder>` from this repository to verify a distribution or native artifact. Keep the four commands and their `_internal` folder together when unpacking a portable build. The installers place them in `C:\Program Files\BlendStead` on Windows or `/opt/blendstead` on Linux and macOS.
 
-CI builds are unsigned. Version tags must match all five Python package versions and the Blender extension. PyPI publishing is not configured.
+CI builds are unsigned. Version tags must match all five Python package versions and the Blender extension.
 
 ### GitHub Release approval
 
@@ -316,7 +316,13 @@ For a dry run, run **BlendStead CI** manually with publication disabled, which i
 
 Record any manually tested operating systems and devices in the release notes. Describe unavailable hardware as untested. Manual GPU coverage is recommended evidence and is not a release requirement.
 
-The release workflow creates a GitHub Release for the selected tag. It does not create tags or upload Python packages to PyPI.
+The release workflow creates a GitHub Release for the selected tag. It does not create tags.
+
+### PyPI publishing approval
+
+The manual workflow also offers `publish_pypi`, disabled by default. Select an existing version tag and enable it only after the tests, build, archive installs and native packages pass. Each upload waits for approval in its GitHub environment and uses PyPI trusted publishing without an API token. The job verifies the artifact hashes and uploads the wheel and source archive built by that run.
+
+The initial pending PyPI publishers are `blendstead-core` (`release`), `blendstead-coordinator` (`release-coordinator`) and `blendstead-worker` (`release-worker`). The environments require reviewer approval and allow only version tags matching `v*.*.*`. PyPI currently permits three pending projects on this account, so `blendstead-cli` and `blendstead-mcp` are not included in this upload job yet. After an initial upload converts a pending publisher to a project, register the remaining publishers with their own environments before adding them to the job. No PyPI upload happens during an ordinary CI run.
 
 ## Licence
 

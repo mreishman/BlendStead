@@ -11,6 +11,10 @@ on:
         description: Publish the selected version tag after approval
         type: boolean
         default: false
+      publish_pypi:
+        description: Upload configured Python packages to PyPI after approval
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -170,3 +174,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: gh release create "$RELEASE_TAG" release-assets/* --verify-tag --notes-file ci/release-notes.md
+
+  pypi:
+    needs: [test, build, install, native]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi && github.ref_type == 'tag'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: core, environment: release}
+          - {package: coordinator, environment: release-coordinator}
+          - {package: worker, environment: release-worker}
+    runs-on: ubuntu-24.04
+    environment: ${{ matrix.environment }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - name: Verify package artifacts and tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          python ci/check_tag.py "$RELEASE_TAG"
+          python ci/check_hashes.py dist
+          mkdir upload
+          cp "dist/blendstead_${PACKAGE}-${RELEASE_TAG#v}.tar.gz" upload/
+          cp "dist/blendstead_${PACKAGE}-${RELEASE_TAG#v}-py3-none-any.whl" upload/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: upload/
