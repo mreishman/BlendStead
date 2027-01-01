@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible BlendStead problem
+labels: [bug, "type: bug"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: BlendStead / Blender versions, OS, device and logs (remove secrets)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true

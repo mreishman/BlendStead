@@ -180,7 +180,22 @@
       ],
       "testing": [
         "Registration, migration, offline and upgrade tests."
-      ]
+      ],
+      "github_issue": 4,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/4",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.11.0"
     },
     {
       "id": "BS-002",
@@ -200,7 +215,18 @@
       ],
       "testing": [
         "Deterministic benchmark fixtures, missing data and stats aggregation tests."
-      ]
+      ],
+      "github_issue": 5,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/5",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.11.0"
     },
     {
       "id": "BS-003",
@@ -220,7 +246,19 @@
       ],
       "testing": [
         "Platform adapters with fake telemetry, stale heartbeat and task transition tests."
-      ]
+      ],
+      "github_issue": 6,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/6",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.11.0"
     },
     {
       "id": "BS-004",
@@ -240,7 +278,20 @@
       ],
       "testing": [
         "Migration, retry, tile, cleanup and mixed-version tests."
-      ]
+      ],
+      "github_issue": 7,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/7",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: api",
+        "priority: critical",
+        "area: database"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-005",
@@ -263,7 +314,18 @@
       ],
       "testing": [
         "Fake-clock multi-worker scheduling and aggregation fixtures, UI tests."
-      ]
+      ],
+      "github_issue": 8,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/8",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-006",
@@ -283,7 +345,18 @@
       ],
       "testing": [
         "Concurrent render/heartbeat/upload and navigation stress test; SSE reconnect regression."
-      ]
+      ],
+      "github_issue": 9,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/9",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-007",
@@ -305,7 +378,22 @@
       ],
       "testing": [
         "Truncated images, wrong dimensions, duplicate and missing frame fixtures."
-      ]
+      ],
+      "github_issue": 10,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/10",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-008",
@@ -327,7 +415,18 @@
       ],
       "testing": [
         "Mixed-version and capability-gating tests."
-      ]
+      ],
+      "github_issue": 11,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/11",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-009",
@@ -349,7 +448,18 @@
       ],
       "testing": [
         "Disk-full simulations, stale heartbeat and cleanup preview tests."
-      ]
+      ],
+      "github_issue": 12,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/12",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-010",
@@ -373,7 +483,21 @@
       ],
       "testing": [
         "Preflight schema, validation and compatibility fixtures."
-      ]
+      ],
+      "github_issue": 13,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/13",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.12.0"
     },
     {
       "id": "BS-011",
@@ -396,7 +520,21 @@
       ],
       "testing": [
         "Parser boundaries/overlaps, negative Blender frame support where valid, step semantics, scenes, CLI/API/add-on parity and output numbering tests."
-      ]
+      ],
+      "github_issue": 14,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/14",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.13.0"
     },
     {
       "id": "BS-012",
@@ -419,7 +557,20 @@
       ],
       "testing": [
         "Concurrent edit, lease and output provenance regression tests."
-      ]
+      ],
+      "github_issue": 15,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/15",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.13.0"
     },
     {
       "id": "BS-013",
@@ -441,7 +592,22 @@
       ],
       "testing": [
         "Eligibility matrix and group change tests."
-      ]
+      ],
+      "github_issue": 16,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/16",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.13.0"
     },
     {
       "id": "BS-014",
@@ -466,7 +632,22 @@
       ],
       "testing": [
         "Fake-clock scheduler simulations, fairness, priority, tail and lease invariants."
-      ]
+      ],
+      "github_issue": 17,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/17",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.13.0"
     },
     {
       "id": "BS-015",
@@ -490,7 +671,23 @@
       ],
       "testing": [
         "Injected errors, stall/slow fixtures, retry exhaustion and duplicate output protection."
-      ]
+      ],
+      "github_issue": 18,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/18",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.13.0"
     },
     {
       "id": "BS-016",
@@ -512,7 +709,21 @@
       ],
       "testing": [
         "Schedule/DST, override, draining and restart tests."
-      ]
+      ],
+      "github_issue": 19,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/19",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.14.0"
     },
     {
       "id": "BS-017",
@@ -535,7 +746,19 @@
       ],
       "testing": [
         "Mock OS adapters, hysteresis, local override, sensor missing tests."
-      ]
+      ],
+      "github_issue": 20,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/20",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.14.0"
     },
     {
       "id": "BS-018",
@@ -557,7 +780,18 @@
       ],
       "testing": [
         "Windows/macOS/Linux capability smoke tests; unsupported desktop environments documented."
-      ]
+      ],
+      "github_issue": 21,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/21",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "priority: medium"
+      ],
+      "github_milestone_target": "0.14.0"
     },
     {
       "id": "BS-019",
@@ -581,7 +815,19 @@
       ],
       "testing": [
         "Network loss, worker restart, full spool, expired lease and stale-upload tests."
-      ]
+      ],
+      "github_issue": 22,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/22",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.14.0"
     },
     {
       "id": "BS-020",
@@ -605,7 +851,22 @@
       ],
       "testing": [
         "Fake inventory, concurrent claims, device removal and real hardware smoke matrix."
-      ]
+      ],
+      "github_issue": 23,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/23",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.15.0"
     },
     {
       "id": "BS-021",
@@ -629,7 +890,22 @@
       ],
       "testing": [
         "OOM history, memory limits, fallback policy and benchmark fixtures."
-      ]
+      ],
+      "github_issue": 24,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/24",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.15.0"
     },
     {
       "id": "BS-022",
@@ -654,7 +930,20 @@
       ],
       "testing": [
         "Synthetic exposure/color/noise fixtures and optional real OptiX/CUDA/Metal/CPU matrix."
-      ]
+      ],
+      "github_issue": 25,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/25",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.15.0"
     },
     {
       "id": "BS-023",
@@ -676,7 +965,20 @@
       ],
       "testing": [
         "Crash at claim/upload/commit, restart, orphan output and stale attempt tests."
-      ]
+      ],
+      "github_issue": 26,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/26",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.15.0"
     },
     {
       "id": "BS-024",
@@ -699,7 +1001,20 @@
       ],
       "testing": [
         "Interrupted transfer, cap, priority and cache pin tests."
-      ]
+      ],
+      "github_issue": 27,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/27",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.15.0"
     },
     {
       "id": "BS-025",
@@ -721,7 +1036,20 @@
       ],
       "testing": [
         "Authentication, migration, revocation, impersonation and TLS tests."
-      ]
+      ],
+      "github_issue": 28,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/28",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.16.0"
     },
     {
       "id": "BS-026",
@@ -743,7 +1071,20 @@
       ],
       "testing": [
         "Authorization matrix and CLI/MCP parity tests."
-      ]
+      ],
+      "github_issue": 29,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/29",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.16.0"
     },
     {
       "id": "BS-027",
@@ -766,7 +1107,20 @@
       ],
       "testing": [
         "Replay, tampering, audit redaction and permission tests."
-      ]
+      ],
+      "github_issue": 30,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/30",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.16.0"
     },
     {
       "id": "BS-028",
@@ -789,7 +1143,22 @@
       ],
       "testing": [
         "Fake installers, signature/checksum rejection, drain, reconnect, rollback and OS packaging tests."
-      ]
+      ],
+      "github_issue": 31,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/31",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.17.0"
     },
     {
       "id": "BS-029",
@@ -812,7 +1181,21 @@
       ],
       "testing": [
         "Command lifecycle, redaction, cache pin and permission tests."
-      ]
+      ],
+      "github_issue": 32,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/32",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.17.0"
     },
     {
       "id": "BS-030",
@@ -834,7 +1217,17 @@
       ],
       "testing": [
         "Container smoke, volume persistence, migration and release artifact checks."
-      ]
+      ],
+      "github_issue": 33,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/33",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: ci-cd"
+      ],
+      "github_milestone_target": "0.17.0"
     },
     {
       "id": "BS-031",
@@ -857,7 +1250,20 @@
       ],
       "testing": [
         "Backup under writes, corruption, restore and retention tests."
-      ]
+      ],
+      "github_issue": 34,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/34",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "priority: critical"
+      ],
+      "github_milestone_target": "0.17.0"
     },
     {
       "id": "BS-032",
@@ -880,7 +1286,22 @@
       ],
       "testing": [
         "Fake power adapters, authorization, drain and manual hardware matrix."
-      ]
+      ],
+      "github_issue": 35,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/35",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.18.0"
     },
     {
       "id": "BS-033",
@@ -904,7 +1325,19 @@
       ],
       "testing": [
         "Tariff/timezone, policy conflicts and cost calculations."
-      ]
+      ],
+      "github_issue": 36,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/36",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: scheduler",
+        "priority: medium"
+      ],
+      "github_milestone_target": "0.18.0"
     },
     {
       "id": "BS-034",
@@ -928,7 +1361,20 @@
       ],
       "testing": [
         "Path traversal, mount failures, mixed OS mappings and concurrent publication tests."
-      ]
+      ],
+      "github_issue": 37,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/37",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.19.0"
     },
     {
       "id": "BS-035",
@@ -952,7 +1398,22 @@
       ],
       "testing": [
         "Dedup, manifest corruption, simultaneous upload/GC, path safety and resume tests."
-      ]
+      ],
+      "github_issue": 38,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/38",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.19.0"
     },
     {
       "id": "BS-036",
@@ -975,7 +1436,20 @@
       ],
       "testing": [
         "Archive/restore, pinning, disk-full and cleanup race tests."
-      ]
+      ],
+      "github_issue": 39,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/39",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.19.0"
     },
     {
       "id": "BS-037",
@@ -999,7 +1473,21 @@
       ],
       "testing": [
         "Schema migration, aggregate progress, immutable revision and rollback tests."
-      ]
+      ],
+      "github_issue": 40,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/40",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.20.0"
     },
     {
       "id": "BS-038",
@@ -1025,7 +1513,21 @@
       ],
       "testing": [
         "Range overlap, incomplete/invalid frames, settings mismatch, mixed provenance, failed replacement and rollback tests."
-      ]
+      ],
+      "github_issue": 41,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/41",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.20.0"
     },
     {
       "id": "BS-039",
@@ -1049,7 +1551,21 @@
       ],
       "testing": [
         "Round-trip presets, validation, duplicate requests and UI/client parity tests."
-      ]
+      ],
+      "github_issue": 42,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/42",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.20.0"
     },
     {
       "id": "BS-040",
@@ -1073,7 +1589,20 @@
       ],
       "testing": [
         "DAG cycles, failure/cancel propagation, approvals, restart and watch-folder tests."
-      ]
+      ],
+      "github_issue": 43,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/43",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.21.0"
     },
     {
       "id": "BS-041",
@@ -1095,7 +1624,21 @@
       ],
       "testing": [
         "Settings isolation, approval and workflow tests."
-      ]
+      ],
+      "github_issue": 44,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/44",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.21.0"
     },
     {
       "id": "BS-042",
@@ -1118,7 +1661,21 @@
       ],
       "testing": [
         "Small real-Blender fixture and cache corruption/retry tests."
-      ]
+      ],
+      "github_issue": 45,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/45",
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "priority: medium",
+        "type: research",
+        "needs-research"
+      ],
+      "github_milestone_target": "0.21.0"
     },
     {
       "id": "BS-043",
@@ -1141,7 +1698,21 @@
       ],
       "testing": [
         "Real-Blender render pass, EXR and output naming tests."
-      ]
+      ],
+      "github_issue": 46,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/46",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.22.0"
     },
     {
       "id": "BS-044",
@@ -1164,7 +1735,20 @@
       ],
       "testing": [
         "Real-Blender comparison across supported versions."
-      ]
+      ],
+      "github_issue": 47,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/47",
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "area: coordinator",
+        "area: api",
+        "priority: medium",
+        "type: research",
+        "needs-research"
+      ],
+      "github_milestone_target": "0.22.0"
     },
     {
       "id": "BS-045",
@@ -1187,7 +1771,18 @@
       ],
       "testing": [
         "Fixed-scene sample merge experiment and reference metrics."
-      ]
+      ],
+      "github_issue": 48,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/48",
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "priority: medium",
+        "type: research",
+        "needs-research"
+      ],
+      "github_milestone_target": "0.22.0"
     },
     {
       "id": "BS-046",
@@ -1210,7 +1805,20 @@
       ],
       "testing": [
         "Encoder capability, missing frames, audio sync, alpha and codec smoke tests."
-      ]
+      ],
+      "github_issue": 49,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/49",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.22.0"
     },
     {
       "id": "BS-047",
@@ -1234,7 +1842,22 @@
       ],
       "testing": [
         "Synthetic and representative real-render datasets; false-positive/negative evaluation."
-      ]
+      ],
+      "github_issue": 50,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/50",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.23.0"
     },
     {
       "id": "BS-048",
@@ -1257,7 +1880,20 @@
       ],
       "testing": [
         "Known difference fixtures, tolerance settings, review and re-render handoff tests."
-      ]
+      ],
+      "github_issue": 51,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/51",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.23.0"
     },
     {
       "id": "BS-049",
@@ -1282,7 +1918,20 @@
       ],
       "testing": [
         "Policy matrix, failure injection, authorization and audit tests."
-      ]
+      ],
+      "github_issue": 52,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/52",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.24.0"
     },
     {
       "id": "BS-050",
@@ -1305,7 +1954,20 @@
       ],
       "testing": [
         "Fake local endpoint, timeout, invalid responses, resource contention and no-AI tests."
-      ]
+      ],
+      "github_issue": 53,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/53",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: mcp",
+        "priority: medium"
+      ],
+      "github_milestone_target": "0.24.0"
     },
     {
       "id": "BS-051",
@@ -1329,7 +1991,21 @@
       ],
       "testing": [
         "End-to-end agent-style API/CLI/MCP contract tests."
-      ]
+      ],
+      "github_issue": 54,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/54",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.24.0"
     },
     {
       "id": "BS-052",
@@ -1355,7 +2031,19 @@
       ],
       "testing": [
         "Automated load, fault injection, real Blender and restore drills."
-      ]
+      ],
+      "github_issue": 55,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/55",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "priority: critical",
+        "area: ci-cd"
+      ],
+      "github_milestone_target": "0.25.0"
     },
     {
       "id": "BS-053",
@@ -1380,7 +2068,17 @@
       ],
       "testing": [
         "Responsive UI, accessibility, layout persistence and load regression tests."
-      ]
+      ],
+      "github_issue": 56,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/56",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "priority: medium"
+      ],
+      "github_milestone_target": "0.25.0"
     },
     {
       "id": "BS-054",
@@ -1405,7 +2103,21 @@
       ],
       "testing": [
         "Private-network integration, latency/loss, auth and mixed-location tests."
-      ]
+      ],
+      "github_issue": 57,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/57",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     },
     {
       "id": "BS-055",
@@ -1430,7 +2142,21 @@
       ],
       "testing": [
         "Mock provider lifecycle, quota, preemption, cost/cleanup and opt-in real GCP smoke tests."
-      ]
+      ],
+      "github_issue": 58,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/58",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     },
     {
       "id": "BS-056",
@@ -1454,7 +2180,20 @@
       ],
       "testing": [
         "Mock provider matrix, budget/race and capacity tests."
-      ]
+      ],
+      "github_issue": 59,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/59",
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "area: dashboard",
+        "area: api",
+        "type: research",
+        "needs-research",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     },
     {
       "id": "BS-057",
@@ -1478,7 +2217,18 @@
       ],
       "testing": [
         "Sandbox, resource and authorization prototype tests."
-      ]
+      ],
+      "github_issue": 60,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/60",
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "type: research",
+        "needs-research",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     },
     {
       "id": "BS-058",
@@ -1499,7 +2249,18 @@
       ],
       "testing": [
         "Regression and manual hardware matrix as applicable."
-      ]
+      ],
+      "github_issue": 61,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/61",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: ci-cd",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     },
     {
       "id": "BS-059",
@@ -1521,7 +2282,18 @@
       ],
       "testing": [
         "Full release qualification matrix."
-      ]
+      ],
+      "github_issue": 62,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/62",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: ci-cd",
+        "priority: low",
+        "deferred"
+      ],
+      "github_milestone_target": "Future / Backlog"
     }
   ]
 }

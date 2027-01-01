@@ -85,3 +85,20 @@ def test_roadmap_tracking():
     for section in ("principles", "release_gate"):
         for item in data[section]:
             assert "- " + item in master
+
+
+def test_github_issue_references():
+    data = json.loads((ROOT / "roadmap.json").read_text(encoding="utf-8"))
+    features = data["features"]
+    numbers = [f["github_issue"] for f in features]
+    assert all(isinstance(n, int) and n > 0 for n in numbers)
+    assert len(set(numbers)) == len(numbers)
+    index = (ROOT / "roadmap/FEATURE_INDEX.md").read_text(encoding="utf-8")
+    for f in features:
+        n = f["github_issue"]
+        assert f["github_issue_url"] == f"https://github.com/mreishman/BlendStead/issues/{n}"
+        assert f["issue_type"] in {"feature", "research"}
+        assert f'priority: {f["priority"]}' in f["github_labels"]
+        expected = "Future / Backlog" if f["status"] == "deferred" else f["target_version"]
+        assert f["github_milestone_target"] == expected
+        assert f'| {f["id"]} | [#{n}]({f["github_issue_url"]}) | {expected} |' in index

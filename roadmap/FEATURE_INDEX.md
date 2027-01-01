@@ -63,3 +63,67 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-057 | [Non-Blender compute extension research](FUTURE.md) | 0.29.0 | low | deferred | BS-040, BS-026, BS-027 |
 | BS-058 | [Optional final stabilization milestone](FUTURE.md) | 0.30.0 | low | deferred | BS-052 |
 | BS-059 | [Stable release readiness review](FUTURE.md) | 1.0.0 | low | deferred | BS-052 |
+
+## GitHub issue cross-reference
+
+| Feature ID | Issue | Target milestone |
+|---|---|---|
+| BS-001 | [#4](https://github.com/mreishman/BlendStead/issues/4) | 0.11.0 |
+| BS-002 | [#5](https://github.com/mreishman/BlendStead/issues/5) | 0.11.0 |
+| BS-003 | [#6](https://github.com/mreishman/BlendStead/issues/6) | 0.11.0 |
+| BS-004 | [#7](https://github.com/mreishman/BlendStead/issues/7) | 0.12.0 |
+| BS-005 | [#8](https://github.com/mreishman/BlendStead/issues/8) | 0.12.0 |
+| BS-006 | [#9](https://github.com/mreishman/BlendStead/issues/9) | 0.12.0 |
+| BS-007 | [#10](https://github.com/mreishman/BlendStead/issues/10) | 0.12.0 |
+| BS-008 | [#11](https://github.com/mreishman/BlendStead/issues/11) | 0.12.0 |
+| BS-009 | [#12](https://github.com/mreishman/BlendStead/issues/12) | 0.12.0 |
+| BS-010 | [#13](https://github.com/mreishman/BlendStead/issues/13) | 0.12.0 |
+| BS-011 | [#14](https://github.com/mreishman/BlendStead/issues/14) | 0.13.0 |
+| BS-012 | [#15](https://github.com/mreishman/BlendStead/issues/15) | 0.13.0 |
+| BS-013 | [#16](https://github.com/mreishman/BlendStead/issues/16) | 0.13.0 |
+| BS-014 | [#17](https://github.com/mreishman/BlendStead/issues/17) | 0.13.0 |
+| BS-015 | [#18](https://github.com/mreishman/BlendStead/issues/18) | 0.13.0 |
+| BS-016 | [#19](https://github.com/mreishman/BlendStead/issues/19) | 0.14.0 |
+| BS-017 | [#20](https://github.com/mreishman/BlendStead/issues/20) | 0.14.0 |
+| BS-018 | [#21](https://github.com/mreishman/BlendStead/issues/21) | 0.14.0 |
+| BS-019 | [#22](https://github.com/mreishman/BlendStead/issues/22) | 0.14.0 |
+| BS-020 | [#23](https://github.com/mreishman/BlendStead/issues/23) | 0.15.0 |
+| BS-021 | [#24](https://github.com/mreishman/BlendStead/issues/24) | 0.15.0 |
+| BS-022 | [#25](https://github.com/mreishman/BlendStead/issues/25) | 0.15.0 |
+| BS-023 | [#26](https://github.com/mreishman/BlendStead/issues/26) | 0.15.0 |
+| BS-024 | [#27](https://github.com/mreishman/BlendStead/issues/27) | 0.15.0 |
+| BS-025 | [#28](https://github.com/mreishman/BlendStead/issues/28) | 0.16.0 |
+| BS-026 | [#29](https://github.com/mreishman/BlendStead/issues/29) | 0.16.0 |
+| BS-027 | [#30](https://github.com/mreishman/BlendStead/issues/30) | 0.16.0 |
+| BS-028 | [#31](https://github.com/mreishman/BlendStead/issues/31) | 0.17.0 |
+| BS-029 | [#32](https://github.com/mreishman/BlendStead/issues/32) | 0.17.0 |
+| BS-030 | [#33](https://github.com/mreishman/BlendStead/issues/33) | 0.17.0 |
+| BS-031 | [#34](https://github.com/mreishman/BlendStead/issues/34) | 0.17.0 |
+| BS-032 | [#35](https://github.com/mreishman/BlendStead/issues/35) | 0.18.0 |
+| BS-033 | [#36](https://github.com/mreishman/BlendStead/issues/36) | 0.18.0 |
+| BS-034 | [#37](https://github.com/mreishman/BlendStead/issues/37) | 0.19.0 |
+| BS-035 | [#38](https://github.com/mreishman/BlendStead/issues/38) | 0.19.0 |
+| BS-036 | [#39](https://github.com/mreishman/BlendStead/issues/39) | 0.19.0 |
+| BS-037 | [#40](https://github.com/mreishman/BlendStead/issues/40) | 0.20.0 |
+| BS-038 | [#41](https://github.com/mreishman/BlendStead/issues/41) | 0.20.0 |
+| BS-039 | [#42](https://github.com/mreishman/BlendStead/issues/42) | 0.20.0 |
+| BS-040 | [#43](https://github.com/mreishman/BlendStead/issues/43) | 0.21.0 |
+| BS-041 | [#44](https://github.com/mreishman/BlendStead/issues/44) | 0.21.0 |
+| BS-042 | [#45](https://github.com/mreishman/BlendStead/issues/45) | 0.21.0 |
+| BS-043 | [#46](https://github.com/mreishman/BlendStead/issues/46) | 0.22.0 |
+| BS-044 | [#47](https://github.com/mreishman/BlendStead/issues/47) | 0.22.0 |
+| BS-045 | [#48](https://github.com/mreishman/BlendStead/issues/48) | 0.22.0 |
+| BS-046 | [#49](https://github.com/mreishman/BlendStead/issues/49) | 0.22.0 |
+| BS-047 | [#50](https://github.com/mreishman/BlendStead/issues/50) | 0.23.0 |
+| BS-048 | [#51](https://github.com/mreishman/BlendStead/issues/51) | 0.23.0 |
+| BS-049 | [#52](https://github.com/mreishman/BlendStead/issues/52) | 0.24.0 |
+| BS-050 | [#53](https://github.com/mreishman/BlendStead/issues/53) | 0.24.0 |
+| BS-051 | [#54](https://github.com/mreishman/BlendStead/issues/54) | 0.24.0 |
+| BS-052 | [#55](https://github.com/mreishman/BlendStead/issues/55) | 0.25.0 |
+| BS-053 | [#56](https://github.com/mreishman/BlendStead/issues/56) | 0.25.0 |
+| BS-054 | [#57](https://github.com/mreishman/BlendStead/issues/57) | Future / Backlog |
+| BS-055 | [#58](https://github.com/mreishman/BlendStead/issues/58) | Future / Backlog |
+| BS-056 | [#59](https://github.com/mreishman/BlendStead/issues/59) | Future / Backlog |
+| BS-057 | [#60](https://github.com/mreishman/BlendStead/issues/60) | Future / Backlog |
+| BS-058 | [#61](https://github.com/mreishman/BlendStead/issues/61) | Future / Backlog |
+| BS-059 | [#62](https://github.com/mreishman/BlendStead/issues/62) | Future / Backlog |

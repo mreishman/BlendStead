@@ -1,0 +1,118 @@
+{
+  "priority: high": {
+    "color": "ea580c",
+    "description": "priority: high"
+  },
+  "area: worker": {
+    "color": "1d76db",
+    "description": "area: worker"
+  },
+  "type: feature": {
+    "color": "5319e7",
+    "description": "type: feature"
+  },
+  "area: coordinator": {
+    "color": "1d76db",
+    "description": "area: coordinator"
+  },
+  "area: dashboard": {
+    "color": "1d76db",
+    "description": "area: dashboard"
+  },
+  "area: api": {
+    "color": "1d76db",
+    "description": "area: api"
+  },
+  "area: cli": {
+    "color": "1d76db",
+    "description": "area: cli"
+  },
+  "area: mcp": {
+    "color": "1d76db",
+    "description": "area: mcp"
+  },
+  "priority: critical": {
+    "color": "b91c1c",
+    "description": "priority: critical"
+  },
+  "area: database": {
+    "color": "1d76db",
+    "description": "area: database"
+  },
+  "area: blender-addon": {
+    "color": "1d76db",
+    "description": "area: blender-addon"
+  },
+  "area: scheduler": {
+    "color": "1d76db",
+    "description": "area: scheduler"
+  },
+  "priority: medium": {
+    "color": "ca8a04",
+    "description": "priority: medium"
+  },
+  "area: ci-cd": {
+    "color": "1d76db",
+    "description": "area: ci-cd"
+  },
+  "type: research": {
+    "color": "5319e7",
+    "description": "type: research"
+  },
+  "needs-research": {
+    "color": "c5def5",
+    "description": "needs-research"
+  },
+  "priority: low": {
+    "color": "64748b",
+    "description": "priority: low"
+  },
+  "deferred": {
+    "color": "c5def5",
+    "description": "deferred"
+  },
+  "type: bug": {
+    "color": "b60205",
+    "description": "type: bug"
+  },
+  "type: task": {
+    "color": "5319e7",
+    "description": "type: task"
+  },
+  "type: epic": {
+    "color": "5319e7",
+    "description": "type: epic"
+  },
+  "type: documentation": {
+    "color": "0075ca",
+    "description": "type: documentation"
+  },
+  "type: technical-debt": {
+    "color": "5319e7",
+    "description": "type: technical-debt"
+  },
+  "type: security": {
+    "color": "b60205",
+    "description": "type: security"
+  },
+  "type: testing": {
+    "color": "5319e7",
+    "description": "type: testing"
+  },
+  "blocked": {
+    "color": "b60205",
+    "description": "blocked"
+  },
+  "needs-testing": {
+    "color": "fbca04",
+    "description": "needs-testing"
+  },
+  "needs-review": {
+    "color": "fbca04",
+    "description": "needs-review"
+  },
+  "breaking-change": {
+    "color": "b60205",
+    "description": "breaking-change"
+  }
+}

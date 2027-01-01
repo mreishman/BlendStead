@@ -54,3 +54,7 @@ Architecture: [BLUEPRINT.md](BLUEPRINT.md). Canonical tracking: [roadmap.json](r
 Edit roadmap.json and its matching Markdown specifications/index/overview together. Use stable feature IDs, track dependencies and statuses; add new minor releases if scope grows. Mark done only after acceptance criteria are verified (link evidence in a feature evidence field if available). Run `uv run pytest tests/unit/test_roadmap.py` to validate the tracking files; CI's existing pytest suite runs the same test.
 
 The original phases 1–12 remain in BLUEPRINT.md as historical architecture and baseline context. In case of differing future target versions, this roadmap takes precedence. The 0.10.0 release branch is not modified by this planning change.
+
+## GitHub development tracking
+
+All feature groups have linked [GitHub issues](https://github.com/mreishman/BlendStead/issues). GitHub is authoritative for implementation discussion and live issue state; the JSON is authoritative for stable IDs, specifications and dependency planning. The roadmap status is a reviewed planning snapshot, not an automatic assertion of completion. See [tracking guide](roadmap/GITHUB_TRACKING.md) for milestone setup, synchronization and release procedures.

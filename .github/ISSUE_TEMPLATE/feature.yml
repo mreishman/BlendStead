@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest a new capability or improvement
+labels: [enhancement, "type: feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and use case
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements and acceptance criteria
+  - type: input
+    id: roadmap
+    attributes:
+      label: Related BS feature ID or GitHub issue
