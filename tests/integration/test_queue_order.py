@@ -4,11 +4,12 @@ import re
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 from sqlmodel import Session, delete
 
 from blendstead_coordinator.models import Project, Task
 from blendstead_core.client import FarmAPIError, FarmClient
-from blendstead_core.schemas import PRIORITY_PRESETS, Inspection, JobCreate, JobStatus, JobUpdate, RegisterRequest
+from blendstead_core.schemas import PRIORITY_PRESETS, Inspection, JobCreate, JobStatus, JobUpdate, RegisterRequest, RenderSettings, TaskFail
 from conftest import TOKEN, capabilities, fake_blend
 
 URGENT, HIGH, LOW = PRIORITY_PRESETS["Urgent"], PRIORITY_PRESETS["High"], PRIORITY_PRESETS["Low"]
@@ -60,6 +61,53 @@ def test_device_matching(client, submit, http, policy, backends, expected):
     assert (task is not None) == expected
     if task:
         assert task.settings.cycles_device == policy.upper().replace(" ", "")
+
+
+@pytest.mark.parametrize("requested", ["windows", "macos", "linux"])
+def test_worker_os_matches_every_task(client, submit, http, requested):
+    other = next(os for os in ("windows", "macos", "linux") if os != requested)
+    wrong = worker(client, os=other)
+    job = submit(f"only-{requested}", worker_os=requested)
+    assert job.settings.worker_os == requested
+    http.cookies.set("bf_token", TOKEN)
+    page = http.get(f"/ui/jobs/{job.id}")
+    assert page.status_code == 200
+    assert f"needs a {dict(windows='Windows', macos='macOS', linux='Linux')[requested]} worker" in page.text
+    assert client.claim(wrong, wait_s=0) is None
+
+    right = worker(client, os=requested, blender_versions=[job.blender_version])
+    task = client.claim(right, wait_s=0)
+    assert task is not None and task.task.job_id == job.id
+    assert task.settings.worker_os == requested
+    # The next frame is a separate task and obeys the same policy.
+    assert client.claim(wrong, wait_s=0) is None
+    assert client.claim(right, wait_s=0).task.job_id == job.id
+
+
+def test_any_os_and_existing_settings(client, submit):
+    job = submit("any-os")
+    assert job.settings.worker_os == "any"
+    assert RenderSettings.model_validate_json('{"cycles_device":"AUTO"}').worker_os == "any"
+    linux = worker(client, os="linux")
+    assert client.claim(linux, wait_s=0).task.job_id == job.id
+
+
+def test_worker_os_restriction_survives_retry(client, submit):
+    job = submit("retry-os", worker_os="linux")
+    linux = worker(client, os="linux")
+    windows = worker(client, os="windows")
+    first = client.claim(linux, wait_s=0)
+    client.fail_task(first.task.id, TaskFail(worker_id=linux, error="transient render failure"))
+    assert client.claim(windows, wait_s=0) is None
+    retried = client.claim(linux, wait_s=0)
+    assert retried.task.id == first.task.id
+    assert retried.task.attempts == 2
+    assert retried.settings.worker_os == "linux"
+
+
+def test_invalid_worker_os():
+    with pytest.raises(ValidationError):
+        JobCreate(project_id="project", worker_os="darwin")
 
 
 def queue(http):

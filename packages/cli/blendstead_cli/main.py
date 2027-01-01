@@ -100,6 +100,7 @@ def submit(
     tiles: Annotated[str | None, typer.Option(help='Render one still frame as tiles, e.g. "4x4" (Cycles).')] = None,
     frame: Annotated[int | None, typer.Option(help="The frame to tile; default: the scene's current frame.")] = None,
     cycles_device: Annotated[str, typer.Option(help="AUTO, CPU, GPU or comma-separated GPU backends")] = "AUTO",
+    worker_os: Annotated[str, typer.Option(help="any, windows, macos or linux")] = "any",
     engine: Annotated[str | None, typer.Option(help="CYCLES, EEVEE or WORKBENCH; default: the scene's.")] = None,
     samples: Annotated[int | None, typer.Option()] = None,
     resolution: Annotated[int | None, typer.Option(help="Resolution percentage.")] = None,
@@ -147,7 +148,7 @@ def submit(
     try:
         job = client.submit_job(JobCreate(
             project_id=project.id, name=name, frame_start=start, frame_end=end, frame_step=step,
-            chunk_size=chunk, tiles=tiles, frame=frame, engine=engine, cycles_device=cycles_device, samples=samples,
+            chunk_size=chunk, tiles=tiles, frame=frame, engine=engine, cycles_device=cycles_device, worker_os=worker_os, samples=samples,
             resolution_pct=resolution, output_format=format.upper(), image=image or None, make_video=video,
             priority=priority, allow_scripts=allow_scripts, scenes=scene or None, all_scenes=all_scenes,
             copy_frames=copy, copy_subfolder=copy_to,

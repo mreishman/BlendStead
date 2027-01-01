@@ -21,8 +21,8 @@
 <dl class="facts">
   <div><dt>Scene</dt><dd>{{ insp.scene }}{% if insp.scenes | length > 1 %} (of {{ insp.scenes | length }}){% endif %}</dd></div>
   <div><dt>Engine</dt><dd>{{ insp.engine }}{% if insp.samples %}, {{ insp.samples }} samples{% endif %}</dd></div>
-  <div><dt>Frames</dt><dd>{{ insp.frame_start }}–{{ insp.frame_end }} at {{ insp.fps | round(2) }} fps</dd></div>
-  <div><dt>Size</dt><dd>{{ insp.resolution_x }} × {{ insp.resolution_y }} at {{ insp.resolution_percentage }}%</dd></div>
+  <div><dt>Frames</dt><dd>{{ insp.frame_start }}-{{ insp.frame_end }} at {{ insp.fps | round(2) }} fps</dd></div>
+  <div><dt>Size</dt><dd>{{ insp.resolution_x }} x {{ insp.resolution_y }} at {{ insp.resolution_percentage }}%</dd></div>
   <div><dt>Camera</dt><dd>{{ insp.camera or "None set" }}</dd></div>
   <div><dt>Saved with</dt><dd>Blender {{ insp.blender_version }}</dd></div>
 </dl>
@@ -48,7 +48,7 @@
     <label class="check"><input type="checkbox" name="scenes" value="{{ d.name }}"
         data-start="{{ d.frame_start }}" data-end="{{ d.frame_end }}" data-current="{{ d.frame_current if d.frame_current is not none else d.frame_start }}"
         {% if d.name == insp.scene and d.camera %}checked{% endif %} {% if not d.camera %}disabled{% endif %}>
-      {{ d.name }} <span class="muted">frames {{ d.frame_start }}–{{ d.frame_end }}, {{ d.engine | replace("BLENDER_", "") | title }}{% if d.name == insp.scene %}, active when saved{% endif %}{% if not d.camera %}, no camera{% endif %}</span></label>
+      {{ d.name }} <span class="muted">frames {{ d.frame_start }}-{{ d.frame_end }}, {{ d.engine | replace("BLENDER_", "") | title }}{% if d.name == insp.scene %}, active when saved{% endif %}{% if not d.camera %}, no camera{% endif %}</span></label>
     {% endfor %}
     <button type="button" class="link" id="all-scenes">Select every scene with a camera</button>
   </fieldset>
@@ -67,8 +67,8 @@
       <input id="f-frame" name="frame" type="number" value="{{ insp.frame_current if insp.frame_current is not none else insp.frame_start }}"></div>
     <div class="field small"><label for="f-tiles">Tiles</label>
       <select id="f-tiles" name="tiles">
-        <option value="2x2">2 × 2</option><option value="3x3">3 × 3</option>
-        <option value="4x4" selected>4 × 4</option><option value="6x6">6 × 6</option><option value="8x8">8 × 8</option>
+        <option value="2x2">2 x 2</option><option value="3x3">3 x 3</option>
+        <option value="4x4" selected>4 x 4</option><option value="6x6">6 x 6</option><option value="8x8">8 x 8</option>
       </select></div>
   </div>
   {% if insp.uses_compositor %}
@@ -89,6 +89,11 @@
   </div>
   <p class="hint mode-animation" id="chunk-hint">Each chunk goes to one worker. Left empty, the farm starts with 5 frames and resizes chunks to about 5 minutes each once it knows how long a frame takes.</p>
   <div class="field-row">
+    <div class="field small"><label for="f-worker-os">Worker OS</label>
+      <select id="f-worker-os" name="worker_os">
+        <option value="any">Any OS</option><option value="windows">Windows only</option>
+        <option value="macos">macOS only</option><option value="linux">Linux only</option>
+      </select></div>
     <div class="field">
       <label for="cycles-device">Cycles device</label>
       <input id="cycles-device" name="cycles_device" list="device-options" value="AUTO">

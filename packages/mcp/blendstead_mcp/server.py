@@ -89,6 +89,7 @@ def job_summary(job: JobInfo) -> dict[str, Any]:
     out: dict[str, Any] = {
         "job_id": job.id, "name": job.name, "status": job.status.value,
         "progress": job.progress, "blender_version": job.blender_version, "engine": job.engine,
+        "worker_os": job.settings.worker_os,
     }
     if job.mode == "tiled":
         out |= {"mode": "tiled still", "frame": job.frame_start,
@@ -212,6 +213,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         output_format: Annotated[Literal["PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "SCENE"] | None,
                                  Field(description="Default PNG. SCENE keeps each scene's own Output Properties.")] = None,
         cycles_device: str = "AUTO",
+        worker_os: Literal["any", "windows", "macos", "linux"] = "any",
         engine: Literal["CYCLES", "EEVEE", "WORKBENCH"] | None = None,
         blender_version: Annotated[str | None, Field(description='e.g. "4.5" or "5.3.0"; default: the version the file was saved with.')] = None,
         make_video: Annotated[bool | None, Field(description="Also make an MP4 per scene from the frames (PNG/JPEG/TIFF/WebP only).")] = None,
@@ -230,7 +232,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
                                         exr_codec=exr_codec).items() if v is not None}
         req = job_request(project_id, name=name, frames=frames, frame_step=frame_step, chunk_size=chunk_size,
                           tiles=tiles, frame=frame, samples=samples, resolution_pct=resolution_pct,
-                          output_format=output_format, engine=engine, cycles_device=cycles_device, blender_version=blender_version,
+                          output_format=output_format, engine=engine, cycles_device=cycles_device, worker_os=worker_os, blender_version=blender_version,
                           make_video=make_video, priority=priority, scenes=scenes, all_scenes=all_scenes,
                           image=image or None, copy_frames=copy_frames, copy_subfolder=copy_subfolder)
         try:
@@ -250,6 +252,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
         output_format: Annotated[Literal["PNG", "JPEG", "TIFF", "WEBP", "OPEN_EXR", "OPEN_EXR_MULTILAYER", "SCENE"] | None,
                                  Field(description="Default PNG. SCENE keeps each scene's own Output Properties.")] = None,
         cycles_device: str = "AUTO",
+        worker_os: Literal["any", "windows", "macos", "linux"] = "any",
         engine: Literal["CYCLES", "EEVEE", "WORKBENCH"] | None = None,
         make_video: bool | None = None,
         name: str | None = None,
@@ -265,7 +268,7 @@ def create_server(client_factory: Callable[[], FarmClient]) -> MCPServer:
             raise ValueError(f"the file cannot be rendered: {project.get('error') or project['status']}")
         job = await submit_job(project["project_id"], name=name, frames=frames, tiles=tiles, frame=frame,
                                samples=samples, resolution_pct=resolution_pct, output_format=output_format,
-                               engine=engine, cycles_device=cycles_device, make_video=make_video, scenes=scenes, all_scenes=all_scenes,
+                               engine=engine, cycles_device=cycles_device, worker_os=worker_os, make_video=make_video, scenes=scenes, all_scenes=all_scenes,
                                copy_frames=copy_frames)
         return {"project": project, "job": job}
 

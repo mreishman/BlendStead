@@ -208,6 +208,11 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
                 wait_reason = "No workers online and accepting work."
             elif not eligible:
                 wait_reason = "All available workers are blocked after repeated failures on this job."
+            elif info.settings.worker_os != "any" and not any(
+                w.capabilities.os == info.settings.worker_os for w in eligible
+            ):
+                label = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}[info.settings.worker_os]
+                wait_reason = f"This job needs a {label} worker; none is available."
             elif not any(_can_run(pending, w.capabilities, request.app.state.manifest) for w in eligible):
                 wait_reason = (f"No available worker matches Blender {pending.blender_version}, "
                                f"{pending.engine or 'scene engine'} and the requested device. "

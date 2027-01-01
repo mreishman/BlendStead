@@ -4,7 +4,11 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
 
-**Status: Job priority, queue ordering and Cycles device selection.** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
+**Status: Per-job worker OS, job priority, queue ordering and Cycles device selection.** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
+
+## Worker operating system
+
+Choose **Worker OS** on the dashboard or Blender add-on, pass `--worker-os windows|macos|linux` to `blendstead submit`, or set `worker_os` in an API or MCP submission. The default, `any`, allows every eligible worker. A restricted job keeps that choice for each frame, tile, retry, and follow-up task. Its job page explains when no worker on the requested OS is available.
 
 ## Cycles device selection
 
@@ -221,7 +225,7 @@ Build the extension once (any Blender 4.2 or later):
 blender --command extension build --source-dir addon/blendstead_submitter --output-dir dist
 ```
 
-In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.9.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
+In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.10.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
 
 The panel is in **Render Properties > BlendStead**; **File > Submit to BlendStead** does the same.
 - **Package:**
@@ -322,7 +326,7 @@ The release workflow creates a GitHub Release for the selected tag. It does not 
 
 The manual workflow also offers `publish_pypi`, disabled by default. Select an existing version tag and enable it only after the tests, build, archive installs and native packages pass. Each upload waits for approval in its GitHub environment and uses PyPI trusted publishing without an API token. The job verifies the artifact hashes and uploads the wheel and source archive built by that run.
 
-The initial pending PyPI publishers are `blendstead-core` (`release`), `blendstead-coordinator` (`release-coordinator`) and `blendstead-worker` (`release-worker`). The environments require reviewer approval and allow only version tags matching `v*.*.*`. PyPI currently permits three pending projects on this account, so `blendstead-cli` and `blendstead-mcp` are not included in this upload job yet. After an initial upload converts a pending publisher to a project, register the remaining publishers with their own environments before adding them to the job. No PyPI upload happens during an ordinary CI run.
+The 0.9.0 release published all five Python distributions. Core, coordinator and worker use the tagged CI workflow; CLI and MCP were published from the verified 0.9.0 artifacts by the supplemental `pypi-remaining.yml` workflow. Before the next tagged release, authorize `ci.yml` as an additional trusted publisher for CLI and MCP and allow version tags in their release environments, then add both to its PyPI matrix. No PyPI upload happens during an ordinary CI run.
 
 ## Licence
 

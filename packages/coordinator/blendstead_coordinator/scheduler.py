@@ -91,12 +91,14 @@ def start_inspection(session: Session, project: Project, manifest: BlenderManife
 
 
 def _can_run(task: Task, caps: WorkerCapabilities, manifest: BlenderManifest) -> bool:
+    settings = RenderSettings.model_validate_json(task.settings_json)
+    if settings.worker_os != "any" and settings.worker_os != caps.os:
+        return False
     # Until a worker has been probed it may try any engine; a worker that cannot
     # render it fails fast and the probe result keeps such tasks away afterwards.
     if task.engine and caps.probed and task.engine not in caps.engines:
         return False
     if task.kind == TaskKind.RENDER.value and task.engine in (None, "CYCLES"):
-        settings = RenderSettings.model_validate_json(task.settings_json)
         if settings.resolve_cycles_device(caps.backends if caps.probed else []) is None:
             return False
     if task.blender_version in caps.blender_versions:

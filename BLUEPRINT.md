@@ -548,7 +548,7 @@ blendstead/
 | **11. Workers page performance and statistics** | Add sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible results remain unranked. |
 | **12. Farm queue forecast and render statistics** | Add a queue completion timeline to Jobs and a farm-wide Statistics page with frame totals, render time and throughput. | With multiple jobs and workers, the timeline shows when the last runnable job is expected to finish and identifies blocked work. Statistics count completed frames once and show elapsed time separately from total worker render time. |
 
-### Phase 10 — Workers page details
+### Phase 11 - Workers page details
 
 - **Relative speed** — Run an on-demand benchmark with the same scene, settings, engine and Blender version on selected workers. Divide the farm median render time by each worker's median time, or select a reference worker. Show the baseline, actual device and backend, run count and last run date. Keep benchmark results separate from live job statistics.
 - **Render history** — Filter by job, scene and time range (last hour, day or week). Show completed frames, frames per active render hour, median and 95th percentile frame times, and each worker's share of completed frames. Track tiles separately. Plot throughput over time and separate setup and transfer time from rendering.

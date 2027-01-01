@@ -158,6 +158,12 @@ class BlendSteadSceneSettings(bpy.types.PropertyGroup):
                              description="After the last frame, turn the frames into an H.264 video")
     cycles_device: StringProperty(name="Cycles device", default="AUTO",
                                   description="AUTO, CPU, GPU or comma-separated OPTIX, CUDA, HIP, METAL, ONEAPI")
+    worker_os: EnumProperty(name="Worker OS", items=[
+        ("any", "Any OS", "Use any eligible worker"),
+        ("windows", "Windows only", "Render on Windows workers"),
+        ("macos", "macOS only", "Render on macOS workers"),
+        ("linux", "Linux only", "Render on Linux workers"),
+    ], default="any")
     priority: IntProperty(name="Priority", default=0, min=-100, max=100)
     use_this_blender: BoolProperty(
         name="Render with this Blender version", default=True,
@@ -217,6 +223,7 @@ def job_request(scene) -> dict:
         "name": f"{base} / {names[0]}" if len(names) == 1 else f"{base} / {len(names)} scenes",
         "output_format": bf.output_format,
         "cycles_device": bf.cycles_device,
+        "worker_os": bf.worker_os,
         "priority": bf.priority,
         "allow_scripts": bf.allow_scripts,
         "scenes": names,
@@ -600,6 +607,7 @@ class BLENDSTEAD_PT_options(bpy.types.Panel):
         layout.use_property_decorate = False
         bf = context.scene.blendstead
         layout.prop(bf, "cycles_device")
+        layout.prop(bf, "worker_os")
         layout.prop(bf, "priority")
         col = layout.column(heading="Blender")
         col.prop(bf, "use_this_blender", text=f"Use {this_blender_version()}")
