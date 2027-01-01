@@ -1,0 +1,14 @@
+name: Research / feasibility
+description: Investigate an uncertain implementation
+labels: ["type: research", needs-research]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question and constraints
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Experiment, success criteria and go/no-go decision

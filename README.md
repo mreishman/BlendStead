@@ -2,7 +2,7 @@
 
 # BlendStead
 
-A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md).
+A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md). Planned releases and feature tracking are in [ROADMAP.md](ROADMAP.md) and [roadmap.json](roadmap.json).
 
 **Status: Per-job worker OS, job priority, queue ordering and Cycles device selection.** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
 
