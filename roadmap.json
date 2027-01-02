@@ -995,18 +995,25 @@
       "kind": "implementation",
       "dependencies": [
         "BS-019",
-        "BS-014"
+        "BS-014",
+        "BS-082",
+        "BS-085"
       ],
       "requirements": [
         "Add configurable transfer concurrency and rate limits; prioritize result upload over background prefetch; predict upcoming assets and cache affinity.",
-        "Resume supported transfers and apply bounded LRU eviction without deleting in-use cache entries."
+        "Resume supported transfers and apply bounded LRU eviction without deleting in-use cache entries.",
+        "Extend the bounded background preparation foundation (BS-082 through BS-085) with predictive per-worker project prefetch based on queue order, priority, likely assignment, compatible OS/Blender/device, estimated remaining render time, cache affinity and available storage. Do not prefetch every project to every worker; reassess on queue or eligibility changes without reserving work or violating scheduling constraints.",
+        "Coordinate farm-wide and per-worker transfer budgets across project and Blender downloads, ZIP extraction and result uploads; deduplicate repeated transfers, yield to foreground work, and support cancellation/resume without corrupting staged or active assets. Expose cache hit/miss rates, wasted prefetch bytes, preparation delay and throughput impact to operators."
       ],
       "interfaces": "Worker, coordinator, dashboard, API",
       "acceptance_criteria": [
-        "Concurrent downloads respect caps, output uploads are not starved, and cache eviction cannot remove active project assets."
+        "Concurrent downloads respect caps, output uploads are not starved, and cache eviction cannot remove active project assets.",
+        "In representative mixed-worker queue simulations and LAN benchmarks, prefetch prioritizes eligible likely-next projects and reduces preparation delay without unacceptable render slowdown or excessive unused downloads; document baseline comparisons and tune or disable policies when benefit is not demonstrated.",
+        "A priority or OS eligibility change adjusts the prefetch plan without disturbing primary render tasks or invalidating active cached assets."
       ],
       "testing": [
-        "Interrupted transfer, cap, priority and cache pin tests."
+        "Interrupted transfer, cap, priority and cache pin tests.",
+        "Predictive queue/cache-affinity simulations, eligibility and priority-change tests, multi-worker aggregate bandwidth and foreground-output priority tests, interrupted transfer recovery and measured cold/warm cache performance comparisons."
       ],
       "github_issue": 27,
       "github_issue_url": "https://github.com/mreishman/BlendStead/issues/27",
@@ -3064,6 +3071,171 @@
       "github_milestone_target": "0.12.0",
       "github_issue": 85,
       "github_issue_url": "https://github.com/mreishman/BlendStead/issues/85"
+    },
+    {
+      "id": "BS-082",
+      "target_version": "0.12.0",
+      "title": "Background project downloads and worker cache prefetch",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-006",
+        "BS-009"
+      ],
+      "requirements": [
+        "Extend the existing background Blender-version prefetch mechanism to download complete, verified .blend and ZIP project archives to selected eligible workers while their primary render task continues. Prefer the next likely inspection or queued render project; never claim a render task merely to prefetch it.",
+        "Start with one bounded, low-priority background transfer per worker, an adjustable conservative bandwidth cap, free-disk reserve and bounded retry/backoff. Prioritize active task input/output transfers and heartbeats; pause or yield background work when needed. Respect disabled/draining workers and local opt-out.",
+        "Reuse the content-hash project cache; coordinate per-project cache access with foreground tasks, deduplicate in-flight downloads, verify SHA-256, safely extract archives, and publish readiness atomically. Protect active assets, clean abandoned partial downloads, and avoid delaying a foreground task behind unrelated prefetch work.",
+        "Expose per-worker prefetch state, project, bytes/progress and errors without replacing primary render status. Keep additive API fields compatible with old workers and coordinators; unsupported peers use the existing foreground path."
+      ],
+      "interfaces": "Worker, coordinator, API, dashboard",
+      "acceptance_criteria": [
+        "A worker rendering project A can cache a verified project B without interrupting A, then reuse the ready cache for inspection/rendering without another download.",
+        "Prefetch does not reserve work, bypass eligibility or starve result uploads/heartbeats; an interrupted or corrupt transfer cannot become a ready cache entry.",
+        "Compare render throughput, time to start the next project, disk/network pressure and cache hits with prefetch disabled/enabled on representative mixed workloads; document safe defaults and any observed slowdown."
+      ],
+      "testing": [
+        "Concurrent render/prefetch tests, foreground takeover and deduplication, throttling and upload priority, cache integrity and cancellation, low-disk/draining behavior, compatibility and measured LAN transfer/render benchmarks."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 86,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/86"
+    },
+    {
+      "id": "BS-083",
+      "target_version": "0.12.0",
+      "title": "Progressive upload validation and early project preparation",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-006",
+        "BS-082"
+      ],
+      "requirements": [
+        "Perform bounded lightweight checks as upload chunks arrive: supported type detection, .blend header/version detection when enough contiguous bytes exist (including supported compressed headers), chunk/size validation and incremental hashing where ordering permits. Support out-of-order or retried chunks without double-counting; otherwise retain final full-file hashing.",
+        "Report upload, early metadata, final verification and inspection readiness separately. Treat early findings as provisional; complete all SHA-256, size, safe ZIP member and main-file validation before publishing a project or opening it in Blender. Do not expose incomplete uploads as ready or execute embedded scripts.",
+        "Investigate whether authenticated relay of already received chunks into an isolated worker staging cache can overlap uploader-to-coordinator and coordinator-to-worker transfers. Require verified completeness, final content hash, safe archive extraction and atomic promotion; never inspect a partially uploaded scene. Implement relay only if benchmarks and safe resume/cleanup semantics justify it; otherwise document the decision and use post-verification prefetch.",
+        "Coordinate per-file progress and errors with BS-081 multiple-file uploads. Preserve single-file and legacy clients, upload retry/resume, deduplication and cancellation; background checks must not block render output uploads or responsiveness."
+      ],
+      "interfaces": "Coordinator, worker, API, dashboard, CLI, MCP",
+      "acceptance_criteria": [
+        "During a large upload the farm can report reliable provisional header/version metadata when available, without stopping unrelated rendering or trusting incomplete bytes.",
+        "Missing, retried, corrupt or out-of-order chunks and invalid ZIP files cannot bypass final verification or cause duplicate projects. Valid completed uploads enter the existing inspection pipeline.",
+        "Record go/no-go evidence for early chunk relay, including coordinator/worker disk and network costs; if enabled, incomplete or failed uploads never become usable and valid staged files are reused after final verification."
+      ],
+      "testing": [
+        "Chunk ordering/retry/hash and compressed header tests; malformed and unsafe archives; upload cancellation, restart and low-disk tests; concurrent upload/render/heartbeat benchmark; optional relay integrity, authorization and resume tests."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 87,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/87"
+    },
+    {
+      "id": "BS-084",
+      "target_version": "0.13.0",
+      "title": "Concurrent background Blender scene inspection",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-082",
+        "BS-083",
+        "BS-079"
+      ],
+      "requirements": [
+        "Add a separate opt-in inspection slot, allowing at most one background Blender scene inspection alongside a primary GPU render on a worker with sufficient resources. Continue prioritizing idle compatible workers for inspection; support an optional inspection-only worker role for machines dedicated to preparation.",
+        "Use an independent Blender subprocess, task identity, work directory, lease/heartbeat, progress, timeout and cancellation; ensure inspection cannot overwrite or cancel the active render. Do not change the single primary render slot or allow a second render through the inspection slot.",
+        "Only inspect complete verified cached projects with the correct Blender version, platform compatibility and existing safe script policy. Use conservative CPU-thread/process-priority controls and memory/disk admission checks; default to no concurrent inspection during CPU rendering, defer when resource data is unknown or headroom is insufficient, and avoid GPU-intensive probe/shader work in this slot.",
+        "Allow the scheduler to assign inspection work independently without interrupting primary render scheduling; make claims, retries and stale results safe, honor local disable/drain and independent cancellation. Show primary and background activity/status in worker and project views; preserve legacy single-slot behavior."
+      ],
+      "interfaces": "Worker, coordinator, scheduler, dashboard, API",
+      "acceptance_criteria": [
+        "A capable opted-in busy worker inspects project B while rendering project A, and B becomes ready for configuration without waiting for A's chunk to finish; both tasks keep separate progress and lifecycle.",
+        "Low available memory, CPU rendering, unsupported capabilities or disabled background inspection safely defer work. Inspection timeout/crash/cancellation does not invalidate the render or its accepted outputs.",
+        "Benchmark render slowdown, peak memory/CPU usage, inspection latency and failure recovery for small and large scenes; establish safe admission defaults and document unsupported controls before enabling concurrency."
+      ],
+      "testing": [
+        "Independent task claim/lease/heartbeat and cancellation tests, crash/timeout and stale result tests, resource admission and legacy worker tests, mixed-platform real-Blender inspection/render benchmarks where feasible."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: scheduler"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 88,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/88"
+    },
+    {
+      "id": "BS-085",
+      "target_version": "0.14.0",
+      "title": "Resource-aware background project preparation policies",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-082",
+        "BS-084",
+        "BS-016",
+        "BS-017"
+      ],
+      "requirements": [
+        "Integrate background downloads, checksum/extraction work and inspection slots with per-worker availability profiles and resource policies. Provide explicit local opt-in/out, configurable concurrency, rate/CPU limits, memory and disk reserves, and dedicated inspection-worker settings; local overrides take precedence.",
+        "Use measured CPU, available RAM, disk space/I/O, network pressure and supported GPU/temperature signals to admit, throttle, defer or safely stop background work. Prefer render completion, result upload and heartbeat responsiveness; never terminate the primary render merely to free resources for preparation.",
+        "Use conservative configurable starting suggestions subject to benchmark validation: one background download, one inspection, up to 25% of measured link capacity when known (otherwise an explicit rate cap), two inspection CPU threads where supported, and at least 8 GB available RAM plus scene-specific headroom. Disable concurrent inspection during CPU rendering by default; unknown or unreliable metrics must not imply safety. Avoid treating Blender file size as a guaranteed memory estimate.",
+        "Expose current preparation activities, rate limits, resource headroom, pause reasons, cache use and measured impact in worker views. Apply hysteresis/backoff to avoid oscillation; protect in-use files and preserve completed outputs on pause, drain or shutdown."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "Background preparation yields when resource thresholds are crossed or a user pauses/drains a worker; it resumes only after policy and measured headroom permit it.",
+        "Large or memory-heavy inspections are deferred or stopped safely under supported controls without losing primary render output; unsupported sensors are shown as unknown.",
+        "Benchmark representative GPU and CPU workloads with preparation enabled/disabled and record safe profile defaults, render throughput impact, memory peaks and transfer latency."
+      ],
+      "testing": [
+        "Mock resource pressure and hysteresis tests, local override/drain/shutdown behavior, unknown sensors, rate and CPU limits, low-memory/disk fault injection, mixed OS GPU/CPU workload benchmarks."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.14.0",
+      "github_issue": 89,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/89"
     }
   ]
 }

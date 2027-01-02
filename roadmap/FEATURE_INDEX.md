@@ -31,6 +31,8 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-078 | [Eligible worker preview during job submission](0.12.0.md) | 0.12.0 | high | planned | BS-010, BS-067, BS-068 |
 | BS-079 | [Platform-specific project inspection feasibility](0.12.0.md) | 0.12.0 | medium | planned | — |
 | BS-081 | [Multiple-file drag-and-drop uploads](0.12.0.md) | 0.12.0 | high | planned | BS-006 |
+| BS-082 | [Background project downloads and worker cache prefetch](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-009 |
+| BS-083 | [Progressive upload validation and early project preparation](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-082 |
 | BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
 | BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
 | BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
@@ -39,15 +41,17 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-062 | [MCP idempotent mutations and dry-run submissions](0.13.0.md) | 0.13.0 | critical | planned | BS-010, BS-012, BS-060 |
 | BS-063 | [MCP bounded frame and tile preview payloads](0.13.0.md) | 0.13.0 | medium | planned | BS-007, BS-061 |
 | BS-080 | [Detailed worker eligibility diagnostics](0.13.0.md) | 0.13.0 | medium | planned | BS-068, BS-078, BS-013 |
+| BS-084 | [Concurrent background Blender scene inspection](0.13.0.md) | 0.13.0 | high | planned | BS-082, BS-083, BS-079 |
 | BS-016 | [Worker profiles and recurring availability](0.14.0.md) | 0.14.0 | high | planned | BS-013 |
 | BS-017 | [Idle, application and resource policies](0.14.0.md) | 0.14.0 | high | planned | BS-003, BS-016 |
 | BS-018 | [Desktop tray controls](0.14.0.md) | 0.14.0 | medium | planned | BS-016, BS-017 |
 | BS-019 | [Worker outage recovery and output spool](0.14.0.md) | 0.14.0 | critical | planned | BS-004, BS-007, BS-015 |
+| BS-085 | [Resource-aware background project preparation policies](0.14.0.md) | 0.14.0 | high | planned | BS-082, BS-084, BS-016, BS-017 |
 | BS-020 | [Multi-GPU device allocation](0.15.0.md) | 0.15.0 | high | planned | BS-003, BS-013, BS-017 |
 | BS-021 | [Memory-aware scheduling and configuration benchmarks](0.15.0.md) | 0.15.0 | high | planned | BS-014, BS-015, BS-020 |
 | BS-022 | [Cross-platform reference rendering](0.15.0.md) | 0.15.0 | high | planned | BS-004, BS-007, BS-020 |
 | BS-023 | [Coordinator restart and output reconciliation](0.15.0.md) | 0.15.0 | critical | planned | BS-019 |
-| BS-024 | [Caching and bandwidth controls](0.15.0.md) | 0.15.0 | high | planned | BS-019, BS-014 |
+| BS-024 | [Caching and bandwidth controls](0.15.0.md) | 0.15.0 | high | planned | BS-019, BS-014, BS-082, BS-085 |
 | BS-025 | [Individual worker authentication](0.16.0.md) | 0.16.0 | critical | planned | BS-008 |
 | BS-026 | [Granular API and MCP permissions](0.16.0.md) | 0.16.0 | critical | planned | BS-025 |
 | BS-027 | [Audit history and secure command protocol](0.16.0.md) | 0.16.0 | critical | planned | BS-025, BS-026 |
@@ -171,3 +175,7 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-079 | [#83](https://github.com/mreishman/BlendStead/issues/83) | 0.12.0 |
 | BS-080 | [#84](https://github.com/mreishman/BlendStead/issues/84) | 0.13.0 |
 | BS-081 | [#85](https://github.com/mreishman/BlendStead/issues/85) | 0.12.0 |
+| BS-082 | [#86](https://github.com/mreishman/BlendStead/issues/86) | 0.12.0 |
+| BS-083 | [#87](https://github.com/mreishman/BlendStead/issues/87) | 0.12.0 |
+| BS-084 | [#88](https://github.com/mreishman/BlendStead/issues/88) | 0.13.0 |
+| BS-085 | [#89](https://github.com/mreishman/BlendStead/issues/89) | 0.14.0 |
