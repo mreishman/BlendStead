@@ -158,7 +158,8 @@ class BlendSteadSceneSettings(bpy.types.PropertyGroup):
                              description="After the last frame, turn the frames into an H.264 video")
     cycles_device: StringProperty(name="Cycles device", default="AUTO",
                                   description="AUTO, CPU, GPU or comma-separated OPTIX, CUDA, HIP, METAL, ONEAPI")
-    worker_os: EnumProperty(name="Worker OS", items=[
+    worker_os: EnumProperty(name="Worker OS",
+                            description="Matching OS alone does not guarantee identical renders. Match Blender versions, settings and GPU backends or CPU; hardware and drivers can still differ.", items=[
         ("any", "Any OS", "Use any eligible worker"),
         ("windows", "Windows only", "Render on Windows workers"),
         ("macos", "macOS only", "Render on macOS workers"),

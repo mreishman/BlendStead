@@ -116,6 +116,12 @@ def blocked_jobs(session: Session, worker_id: str) -> set[str]:
     return set(rows)
 
 
+def dependencies_ready(task: Task, unfinished_render_jobs: set[str | None]) -> bool:
+    """Merge and encode may start only after all render tasks in their job finish."""
+    return not (task.kind in (TaskKind.MERGE.value, TaskKind.ENCODE.value)
+                and task.job_id in unfinished_render_jobs)
+
+
 def claim_next(
     session: Session, worker: Worker, now: float, manifest: BlenderManifest, lease_s: int
 ) -> Task | None:
@@ -140,7 +146,7 @@ def claim_next(
             )
         ).all()
         if (job is None or (job.status in ACTIVE_JOB and job.id not in blocked))
-        and not (task.kind in (TaskKind.MERGE.value, TaskKind.ENCODE.value) and task.job_id in unfinished)
+        and dependencies_ready(task, unfinished)
     ]
     projects = {p.id: p.sha256 for p in session.exec(select(Project))}
 

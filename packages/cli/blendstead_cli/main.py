@@ -100,7 +100,7 @@ def submit(
     tiles: Annotated[str | None, typer.Option(help='Render one still frame as tiles, e.g. "4x4" (Cycles).')] = None,
     frame: Annotated[int | None, typer.Option(help="The frame to tile; default: the scene's current frame.")] = None,
     cycles_device: Annotated[str, typer.Option(help="AUTO, CPU, GPU or comma-separated GPU backends")] = "AUTO",
-    worker_os: Annotated[str, typer.Option(help="any, windows, macos or linux")] = "any",
+    worker_os: Annotated[str, typer.Option(help="any, windows, macos or linux. Matching OS alone does not guarantee identical renders; match Blender versions, settings and devices too.")] = "any",
     engine: Annotated[str | None, typer.Option(help="CYCLES, EEVEE or WORKBENCH; default: the scene's.")] = None,
     samples: Annotated[int | None, typer.Option()] = None,
     resolution: Annotated[int | None, typer.Option(help="Resolution percentage.")] = None,

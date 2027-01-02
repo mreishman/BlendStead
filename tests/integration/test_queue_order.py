@@ -6,11 +6,12 @@ from pathlib import Path
 import httpx
 import pytest
 from pydantic import ValidationError
-from sqlmodel import Session, delete
+from sqlmodel import Session, delete, select
 
-from blendstead_coordinator.models import Project, Task
+from blendstead_coordinator.models import JobWorkerFailure, Project, Task, Worker
 from blendstead_core.client import FarmAPIError, FarmClient
 from blendstead_core.schemas import PRIORITY_PRESETS, Inspection, JobCreate, JobStatus, JobUpdate, RegisterRequest, RenderSettings, TaskFail
+from blendstead_coordinator.scheduler import BLOCK_AFTER_FAILURES
 from conftest import TOKEN, capabilities, fake_blend
 
 URGENT, HIGH, LOW = PRIORITY_PRESETS["Urgent"], PRIORITY_PRESETS["High"], PRIORITY_PRESETS["Low"]
@@ -276,3 +277,86 @@ def test_any_os_submission_does_not_require_capability(submit, client, monkeypat
     result = client.submit_job(JobCreate(project_id=original.project_id))
     assert result.settings.worker_os == "any"
     assert requests == [("POST", "/api/jobs")]
+
+
+@pytest.mark.parametrize("options,kind,stage", [
+    ({"tiles": "2x2"}, "merge", "Stitching"),
+    ({"make_video": True}, "encode", "Video encoding"),
+])
+def test_followup_os_wait_reason_and_recovery(app, client, submit, http, clock, settings,
+                                              options, kind, stage):
+    job = submit("followup", worker_os="windows", **options)
+    right = worker(client, os="windows", blender_versions=[job.blender_version])
+    wrong = worker(client, os="linux", blender_versions=[job.blender_version])
+    http.cookies.set("bf_token", TOKEN)
+    url = f"/ui/jobs/{job.id}"
+    # Model completed render tasks without running Blender; separate pipeline
+    # tests exercise the actual render/merge/encode output path.
+    with Session(app.state.engine) as session:
+        for t in session.exec(select(Task).where(Task.job_id == job.id, Task.kind == "render")):
+            t.status = "running"
+            t.worker_id = right
+            session.add(t)
+        session.commit()
+    assert "waiting for all render tasks to finish" in http.get(url).text
+    assert client.claim(wrong, wait_s=0) is None
+    with Session(app.state.engine) as session:
+        for t in session.exec(select(Task).where(Task.job_id == job.id, Task.kind == "render")):
+            t.status = "done"
+            session.add(t)
+        w = session.get(Worker, right)
+        w.last_seen = clock() - settings.offline_after_s - 1
+        session.add(w)
+        session.commit()
+    page = http.get(url)
+    assert page.status_code == 200
+    assert f"{stage}: This job needs a Windows worker; none is available." in page.text
+    assert client.claim(wrong, wait_s=0) is None
+    # Returning worker can immediately take the follow-up.
+    assignment = client.claim(right, wait_s=0)
+    assert assignment.task.kind.value == kind
+    assert assignment.settings.worker_os == "windows"
+    assert "none is available" not in http.get(url).text
+
+
+def test_wait_reason_distinguishes_worker_availability(app, client, submit, http, clock, settings):
+    job = submit("availability", worker_os="windows")
+    ids = [worker(client) for _ in range(3)]
+    http.cookies.set("bf_token", TOKEN)
+    with Session(app.state.engine) as session:
+        disabled, draining, offline = [session.get(Worker, wid) for wid in ids]
+        disabled.enabled = False
+        draining.draining = True
+        offline.last_seen = clock() - settings.offline_after_s - 1
+        session.add_all([disabled, draining, offline])
+        session.commit()
+    url = f"/ui/jobs/{job.id}"
+    page = http.get(url).text
+    assert "No workers online and accepting work." in page
+    assert "1 offline, 1 disabled, 1 draining" in page
+    active = worker(client)
+    with Session(app.state.engine) as session:
+        session.add(JobWorkerFailure(job_id=job.id, worker_id=active, failures=BLOCK_AFTER_FAILURES))
+        session.commit()
+    assert "All available workers are blocked after repeated failures" in http.get(url).text
+    assert client.claim(active, wait_s=0) is None
+
+
+def test_combined_os_and_device_constraints(client, submit, http):
+    job = submit("combined", worker_os="windows", cycles_device="OPTIX")
+    wrong_os = worker(client, os="linux", probed=True, engines=["CYCLES"], backends=["OPTIX"],
+                      blender_versions=[job.blender_version])
+    wrong_device = worker(client, os="windows", probed=True, engines=["CYCLES"], backends=["CUDA"])
+    right = worker(client, os="windows", probed=True, engines=["CYCLES"], backends=["OPTIX"])
+    assert client.claim(wrong_os, wait_s=0) is None
+    assert client.claim(wrong_device, wait_s=0) is None
+    assert client.claim(right, wait_s=0).settings.worker_os == "windows"
+
+
+def test_submission_form_explains_os_consistency(client, submit, http):
+    job = submit("form-help")
+    http.cookies.set("bf_token", TOKEN)
+    page = http.get(f"/ui/projects/{job.project_id}")
+    assert page.status_code == 200
+    assert 'name="worker_os"' in page.text
+    assert "Matching worker OS alone does not guarantee identical renders" in page.text

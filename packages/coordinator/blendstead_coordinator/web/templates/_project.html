@@ -90,7 +90,7 @@
   <p class="hint mode-animation" id="chunk-hint">Each chunk goes to one worker. Left empty, the farm starts with 5 frames and resizes chunks to about 5 minutes each once it knows how long a frame takes.</p>
   <div class="field-row">
     <div class="field small"><label for="f-worker-os">Worker OS</label>
-      <select id="f-worker-os" name="worker_os">
+      <select id="f-worker-os" name="worker_os" aria-describedby="os-consistency">
         <option value="any">Any OS</option><option value="windows">Windows only</option>
         <option value="macos">macOS only</option><option value="linux">Linux only</option>
       </select></div>
@@ -126,6 +126,7 @@
         <option value="SCENE">As set in the scene ({{ insp.output_format | replace("_", " ") | title }})</option>
       </select></div>
   </div>
+  <p class="hint" id="os-consistency">Matching worker OS alone does not guarantee identical renders. For consistent animation frames or tiles, match Blender versions, settings, and GPU backends (or use CPU); hardware and drivers can still differ.</p>
   <div class="field-row format-options">
     <div class="field small fmt-opt" data-formats="PNG TIFF OPEN_EXR OPEN_EXR_MULTILAYER SCENE"><label for="f-depth">Colour depth</label>
       <select id="f-depth" name="color_depth">

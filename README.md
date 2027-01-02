@@ -12,6 +12,8 @@ Choose **Worker OS** on the dashboard or Blender add-on, pass `--worker-os windo
 
 OS-restricted submissions from 0.10.0 CLI, MCP and Blender add-on clients require a coordinator that explicitly advertises `capabilities.worker_os` in `/api/health`. Upgrade older coordinators before selecting an OS; Any OS submissions remain compatible.
 
+Matching worker OS alone does not guarantee identical renders: Blender versions, drivers, hardware, GPU backends and scene/render settings can still differ. For animations and tiled stills, use matching Blender versions and settings and a single Cycles backend (or CPU) where possible. Check representative frames or tiles before committing to a large render; identical output is not guaranteed.
+
 ## Cycles device selection
 
 Set **Cycles device** in the dashboard or Blender add-on, pass `--cycles-device OPTIX,CUDA` to CLI submit, or use `cycles_device` in API and MCP submissions.
