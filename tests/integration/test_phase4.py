@@ -105,14 +105,18 @@ def ready_project(client, make_agent, tmp_path, monkeypatch, res="101x77", frame
 
 
 # --------------------------------------------------------------------------- tiled stills
-def test_tiled_still_end_to_end(client, make_agent, tmp_path, monkeypatch):
+@pytest.mark.parametrize("worker_os", ["any", "windows"])
+def test_tiled_still_end_to_end(client, make_agent, tmp_path, monkeypatch, worker_os):
     project = ready_project(client, make_agent, tmp_path, monkeypatch)
-    job = client.submit_job(JobCreate(project_id=project.id, tiles="3x4", tile_margin_px=8))
+    job = client.submit_job(JobCreate(project_id=project.id, tiles="3x4", tile_margin_px=8, worker_os=worker_os))
     assert (job.mode, job.tile_rows, job.tile_cols, job.frames_total) == ("tiled", 3, 4, 1)
     tasks = client.list_tasks(job.id)
     assert [t.kind.value for t in tasks] == ["render"] * 12 + ["merge"]
 
     a, b = make_agent("a"), make_agent("b")
+    wrong = make_agent("wrong-os", os="linux") if worker_os != "any" else None
+    if wrong:
+        assert client.claim(wrong.worker_id, wait_s=0) is None
     # The merge task is not handed out while tiles are unfinished.
     claimed = [client.claim(a.worker_id, wait_s=0) for _ in range(12)]
     assert all(c.task.kind.value == "render" and c.payload.tile for c in claimed)
@@ -122,7 +126,10 @@ def test_tiled_still_end_to_end(client, make_agent, tmp_path, monkeypatch):
     info = client.get_job(job.id)
     assert info.tiles_done == 12 and info.frames_done == 0 and info.status is JobStatus.RUNNING
 
+    if wrong:
+        assert client.claim(wrong.worker_id, wait_s=0) is None
     merge = client.claim(b.worker_id, wait_s=0)
+    assert merge.settings.worker_os == worker_os
     assert merge.task.kind.value == "merge" and len(merge.payload.tiles) == 12
     b.run_task(merge)
     info = client.get_job(job.id)

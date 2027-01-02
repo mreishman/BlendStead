@@ -433,12 +433,13 @@ def test_addon_submit_follow_download(addon, live_url, live_worker, tmp_path, mo
         jobs.FarmSettings(live_url, "wrong").connect().workers()
 
     spec = jobs.SubmitSpec(farm=settings, scene="Scene", method="ZIP", blend_path=str(proj / "shot.blend"),
-                           blender="unused", job={"name": "addon test", "chunk_size": 2, "output_format": "PNG"},
+                           blender="unused", job={"name": "addon test", "chunk_size": 2, "output_format": "PNG", "worker_os": "windows"},
                            zip_files=files, main_blend="shot.blend")
     activity = jobs.start_submit(spec)
     wait_for(lambda: activity.finished)
     assert activity.error is None, activity.error
     job = activity.job
+    assert job["settings"]["worker_os"] == "windows"
     assert job["name"] == "addon test" and job["frames_total"] == 6 and job["chunk_size"] == 2
 
     jobs.STATE.polled_at.clear()
