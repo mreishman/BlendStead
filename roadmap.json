@@ -997,23 +997,30 @@
         "BS-019",
         "BS-014",
         "BS-082",
-        "BS-085"
+        "BS-085",
+        "BS-086",
+        "BS-087"
       ],
       "requirements": [
         "Add configurable transfer concurrency and rate limits; prioritize result upload over background prefetch; predict upcoming assets and cache affinity.",
         "Resume supported transfers and apply bounded LRU eviction without deleting in-use cache entries.",
         "Extend the bounded background preparation foundation (BS-082 through BS-085) with predictive per-worker project prefetch based on queue order, priority, likely assignment, compatible OS/Blender/device, estimated remaining render time, cache affinity and available storage. Do not prefetch every project to every worker; reassess on queue or eligibility changes without reserving work or violating scheduling constraints.",
-        "Coordinate farm-wide and per-worker transfer budgets across project and Blender downloads, ZIP extraction and result uploads; deduplicate repeated transfers, yield to foreground work, and support cancellation/resume without corrupting staged or active assets. Expose cache hit/miss rates, wasted prefetch bytes, preparation delay and throughput impact to operators."
+        "Coordinate farm-wide and per-worker transfer budgets across project and Blender downloads, ZIP extraction and result uploads; deduplicate repeated transfers, yield to foreground work, and support cancellation/resume without corrupting staged or active assets. Expose cache hit/miss rates, wasted prefetch bytes, preparation delay and throughput impact to operators.",
+        "Extend predictive prefetch to exact Blender application builds by likely worker assignment, OS/architecture, engine/device eligibility, installed version and verified archive availability. Coordinate build and project preparation deadlines without reserving render work or fetching every build to every worker. Use local installed/cached copies first, then verified coordinator archives with bounded approved-upstream fallback; expose an extensible source-selection interface for later peer and NAS support.",
+        "Manage configurable archive and installed-version retention using measured storage use, recent use, queued/running requirements and explicit keep/pin settings. Provide dry-run cleanup, automatic bounded eviction of eligible artifacts only, safe worker cleanup and on-demand reinstallation. Keep separate accounting for coordinator archives, worker archives and locally installed Blender; never remove an active or required build, and never assume an installed directory is a verified distributable archive."
       ],
       "interfaces": "Worker, coordinator, dashboard, API",
       "acceptance_criteria": [
         "Concurrent downloads respect caps, output uploads are not starved, and cache eviction cannot remove active project assets.",
         "In representative mixed-worker queue simulations and LAN benchmarks, prefetch prioritizes eligible likely-next projects and reduces preparation delay without unacceptable render slowdown or excessive unused downloads; document baseline comparisons and tune or disable policies when benefit is not demonstrated.",
-        "A priority or OS eligibility change adjusts the prefetch plan without disturbing primary render tasks or invalidating active cached assets."
+        "A priority or OS eligibility change adjusts the prefetch plan without disturbing primary render tasks or invalidating active cached assets.",
+        "Predictive build prefetch selects only compatible likely-needed builds and reduces external transfers or preparation latency in benchmarked workloads; build and project traffic share budgets, and installed/required/pinned versions remain available under cache pressure.",
+        "Retention preview and actual eviction agree for eligible artifacts; a safely evicted unused build can be downloaded and verified again without changing active job versions."
       ],
       "testing": [
         "Interrupted transfer, cap, priority and cache pin tests.",
-        "Predictive queue/cache-affinity simulations, eligibility and priority-change tests, multi-worker aggregate bandwidth and foreground-output priority tests, interrupted transfer recovery and measured cold/warm cache performance comparisons."
+        "Predictive queue/cache-affinity simulations, eligibility and priority-change tests, multi-worker aggregate bandwidth and foreground-output priority tests, interrupted transfer recovery and measured cold/warm cache performance comparisons.",
+        "Exact-version/platform prediction, concurrent build/project budgeting, archive versus installed-build accounting, retention preview/pinning, low disk and eviction/reinstallation tests; cold/warm multi-worker benchmarks measuring upstream and LAN traffic."
       ],
       "github_issue": 27,
       "github_issue_url": "https://github.com/mreishman/BlendStead/issues/27",
@@ -1362,18 +1369,24 @@
       "dependencies": [
         "BS-024",
         "BS-025",
-        "BS-031"
+        "BS-031",
+        "BS-086",
+        "BS-087"
       ],
       "requirements": [
         "Support configured shared storage with per-worker path mapping for Windows/macOS/Linux; verify content checksums, ownership and atomic publication.",
-        "Maintain HTTP fallback, coordinator as authority, no shared SQLite database on worker mounts; restrict traversal and never accept arbitrary remote paths."
+        "Maintain HTTP fallback, coordinator as authority, no shared SQLite database on worker mounts; restrict traversal and never accept arbitrary remote paths.",
+        "Support an optional shared TrueNAS/NAS archive cache for verified Blender application builds in addition to project artifacts, with exact version/OS/architecture/checksum identity, configured per-worker path mappings and read-only access where practical. Coordinator manages trusted manifest metadata and atomic verified publication; workers verify archives before copying/extracting into local installations. Do not run Blender directly from a network share or require shared database access.",
+        "Integrate the NAS source with the existing local/coordinator/approved upstream selection and any enabled authenticated peer distribution. Choose according to measured availability, transfer speed and resource pressure; preserve verified coordinator HTTP fallback on stale mounts, permission failures or corruption, and expose source and storage usage in version management views."
       ],
       "interfaces": "Coordinator, worker, dashboard, API",
       "acceptance_criteria": [
-        "Workers with and without NAS render the same project; mount outage falls back or blocks safely without data loss."
+        "Workers with and without NAS render the same project; mount outage falls back or blocks safely without data loss.",
+        "Windows/Linux/macOS workers can obtain compatible verified builds from mapped NAS paths and install locally; a missing, corrupt or disconnected NAS cache falls back safely without blocking use of an already installed version or disrupting rendering."
       ],
       "testing": [
-        "Path traversal, mount failures, mixed OS mappings and concurrent publication tests."
+        "Path traversal, mount failures, mixed OS mappings and concurrent publication tests.",
+        "Mixed-platform path mapping, archive identity/hash verification, concurrent publication, read-only permissions, stale mount/fallback, NAS versus HTTP throughput and local installation tests."
       ],
       "github_issue": 37,
       "github_issue_url": "https://github.com/mreishman/BlendStead/issues/37",
@@ -3206,22 +3219,26 @@
         "BS-082",
         "BS-084",
         "BS-016",
-        "BS-017"
+        "BS-017",
+        "BS-086"
       ],
       "requirements": [
         "Integrate background downloads, checksum/extraction work and inspection slots with per-worker availability profiles and resource policies. Provide explicit local opt-in/out, configurable concurrency, rate/CPU limits, memory and disk reserves, and dedicated inspection-worker settings; local overrides take precedence.",
         "Use measured CPU, available RAM, disk space/I/O, network pressure and supported GPU/temperature signals to admit, throttle, defer or safely stop background work. Prefer render completion, result upload and heartbeat responsiveness; never terminate the primary render merely to free resources for preparation.",
         "Use conservative configurable starting suggestions subject to benchmark validation: one background download, one inspection, up to 25% of measured link capacity when known (otherwise an explicit rate cap), two inspection CPU threads where supported, and at least 8 GB available RAM plus scene-specific headroom. Disable concurrent inspection during CPU rendering by default; unknown or unreliable metrics must not imply safety. Avoid treating Blender file size as a guaranteed memory estimate.",
-        "Expose current preparation activities, rate limits, resource headroom, pause reasons, cache use and measured impact in worker views. Apply hysteresis/backoff to avoid oscillation; protect in-use files and preserve completed outputs on pause, drain or shutdown."
+        "Expose current preparation activities, rate limits, resource headroom, pause reasons, cache use and measured impact in worker views. Apply hysteresis/backoff to avoid oscillation; protect in-use files and preserve completed outputs on pause, drain or shutdown.",
+        "Extend the resource admission and shared background-transfer controls to Blender application archive download, checksum verification, extraction, executable startup checks and capability probing. Coordinate their budgets with project preparation; avoid parallel GPU-intensive probes while rendering, defer memory/CPU-heavy installation steps on constrained workers, and never remove or replace a running Blender installation. Surface stage-specific pause/resume reasons through the version dashboard (BS-087)."
       ],
       "interfaces": "Worker, coordinator, dashboard, API, CLI/MCP",
       "acceptance_criteria": [
         "Background preparation yields when resource thresholds are crossed or a user pauses/drains a worker; it resumes only after policy and measured headroom permit it.",
         "Large or memory-heavy inspections are deferred or stopped safely under supported controls without losing primary render output; unsupported sensors are shown as unknown.",
-        "Benchmark representative GPU and CPU workloads with preparation enabled/disabled and record safe profile defaults, render throughput impact, memory peaks and transfer latency."
+        "Benchmark representative GPU and CPU workloads with preparation enabled/disabled and record safe profile defaults, render throughput impact, memory peaks and transfer latency.",
+        "A worker rendering with an installed version can prepare another version within configured limits; under pressure, background download/install/probe yields without interrupting the render, corrupting either installation or reporting an untested capability as ready."
       ],
       "testing": [
-        "Mock resource pressure and hysteresis tests, local override/drain/shutdown behavior, unknown sensors, rate and CPU limits, low-memory/disk fault injection, mixed OS GPU/CPU workload benchmarks."
+        "Mock resource pressure and hysteresis tests, local override/drain/shutdown behavior, unknown sensors, rate and CPU limits, low-memory/disk fault injection, mixed OS GPU/CPU workload benchmarks.",
+        "Concurrent application install/probe plus GPU and CPU rendering tests; pause/resume at safe stages, active version pinning, shared transfer caps and unknown-resource behavior."
       ],
       "issue_type": "feature",
       "github_labels": [
@@ -3236,6 +3253,179 @@
       "github_milestone_target": "0.14.0",
       "github_issue": 89,
       "github_issue_url": "https://github.com/mreishman/BlendStead/issues/89"
+    },
+    {
+      "id": "BS-086",
+      "target_version": "0.12.0",
+      "title": "Centralized Blender build download deduplication",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-006",
+        "BS-009"
+      ],
+      "requirements": [
+        "Replace simultaneous cold-cache internet downloads with a coordinator-managed single-flight download per exact Blender version, OS, architecture and trusted manifest checksum. Publish verified archives atomically; expose queued/downloading/verifying/ready/failed state and byte progress through additive capability-negotiated API fields.",
+        "Workers with the exact locally installed version continue immediately. Otherwise prefer a verified coordinator archive; when a central transfer is in progress, wait with bounded polling/backoff or subscribe to readiness while continuing unrelated rendering. Do not hold unrelated project or Blender installation locks while waiting.",
+        "Prefetch builds needed by eligible queued or running work and support explicit advance requests through the existing prefetch API/CLI. Limit concurrent background downloads, coordinate with BS-082 project transfer budgets, prioritize result upload and heartbeat traffic, and keep platform-specific build selection accurate.",
+        "Preserve explicit cache-disabled mode, a bounded configurable wait/timeout, cancellation, and fallback to approved official Blender download sources if the coordinator archive is unavailable or fails. Deduplicate retries, use resumable transfers where supported, verify the trusted SHA-256 before extraction/install, and protect the current running Blender version.",
+        "Keep installation local to the worker using isolated temporary directories and existing safe extraction, executable checks and atomic readiness markers. Preserve compatibility with older workers/coordinators; do not require a central internet connection for already-cached builds."
+      ],
+      "interfaces": "Worker, coordinator, dashboard, API, CLI/MCP",
+      "acceptance_criteria": [
+        "Several compatible workers requesting the same uncached build simultaneously trigger one successful upstream download in the normal cache-enabled path; each worker receives and verifies the same archive locally, with no redundant external downloads unless a documented fallback is triggered.",
+        "Different OS/architecture builds or exact patch versions never share an incorrect cache entry. A failed, corrupt or interrupted central transfer cannot be served as ready; workers recover through bounded retries or verified fallback without stalling unrelated renders.",
+        "Demonstrate cold/warm cache and concurrent-request benchmarks reporting internet bytes, LAN bytes, time to ready, disk use and render/heartbeat impact; document fallback behavior and limits."
+      ],
+      "testing": [
+        "Concurrent resolve/single-flight tests, exact platform/version/hash identity, coordinator restart and interrupted download, checksum failure, bounded wait and fallback, legacy client compatibility, and multi-worker transfer/render benchmarks."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 90,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/90"
+    },
+    {
+      "id": "BS-087",
+      "target_version": "0.12.0",
+      "title": "Blender version management and download progress dashboard",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-001",
+        "BS-003",
+        "BS-009",
+        "BS-086"
+      ],
+      "requirements": [
+        "Add a dedicated Blender versions page listing exact versions and OS/architecture builds, verified coordinator cache status and bytes, installed versions per worker, current download/verification/extraction/installation/probe state and progress, and versions required by queued or running tasks.",
+        "Distinguish application build versions from BlendStead agent versions and cached archives from locally installed executables. Mark unavailable, unknown or stale data explicitly; use actual reported progress rather than invented percentages. Keep primary rendering state visible independently of background preparation.",
+        "Expose authorized manual prefetch by exact version or supported release series and selected compatible workers/platforms, retry failed preparation, and show source (local, coordinator or approved upstream) and actionable errors. Preserve current prefetch command behavior for legacy clients.",
+        "Show measured disk consumption and cleanup eligibility for cached archives and installed versions; protect active or required builds. Provide non-destructive cleanup preview; advanced automated retention and safe worker pruning remain in BS-024, rather than deleting active installations from the dashboard."
+      ],
+      "interfaces": "Dashboard, worker, coordinator, API, CLI, MCP",
+      "acceptance_criteria": [
+        "The dashboard correctly distinguishes coordinator archive availability, worker installation status and download/installation progress for mixed Windows/Linux/macOS workers; outdated or legacy reports show Unknown.",
+        "An operator can request and monitor a compatible build before submitting a project, retry a failed download, and identify what queued jobs still need, without interrupting rendering.",
+        "Displayed storage totals and cleanup preview exclude protected builds from reclaimable space; no unverified or partially installed build is marked ready."
+      ],
+      "testing": [
+        "Dashboard and API contract tests, fake progress lifecycle and stale/legacy workers, mixed-platform builds, manual prefetch/retry validation, storage accounting and protected-build cleanup preview tests."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 91,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/91"
+    },
+    {
+      "id": "BS-088",
+      "target_version": "0.16.0",
+      "title": "Authenticated worker-to-worker artifact transfer foundation",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-024",
+        "BS-025",
+        "BS-026",
+        "BS-027"
+      ],
+      "requirements": [
+        "Design and implement opt-in LAN-only peer artifact transfer infrastructure for future verified Blender archives and immutable project archives. Coordinator remains authoritative for artifact identity, eligibility, source selection and access; no peer can authorize its own transfer.",
+        "Use individual enrolled worker identities and encrypted authenticated transport, coordinator-issued short-lived narrowly scoped transfer grants bound to source worker, destination worker, exact artifact identity/checksum and permitted operation. Validate expiry, revocation and replay policy; do not expose global farm tokens to peers.",
+        "Expose only explicitly authorized immutable cache artifacts, never arbitrary paths, private worker files, incomplete uploads, installed executable directories or task workspaces. Restrict address/port and network scope, validate ranges and byte limits, and reject traversal, spoofed peers and unauthorized requests.",
+        "Make serving optional and disabled by default until configured; enforce local opt-out, bounded transfer concurrency and timeouts, resource budgets, safe cache pinning and cancellation, and coordinator fallback. Record source, target, outcome and bytes in redacted audit/diagnostic records.",
+        "Keep mixed-version and unreachable-peer behavior safe: legacy or unapproved workers use coordinator HTTP and no peer grants; do not require peer discovery or inbound worker ports for existing workflows."
+      ],
+      "interfaces": "Worker, coordinator, API, dashboard",
+      "acceptance_criteria": [
+        "Authorized test artifacts transfer successfully between enrolled opted-in workers; expired/revoked/tampered grants, wrong recipients, arbitrary paths and unverified artifacts are refused.",
+        "Peer disconnection, disabled serving or resource pressure causes bounded failure and coordinator fallback without interrupting active renders or losing accepted output.",
+        "Document threat model, firewall and TLS setup, compatibility and trust boundaries; peer mode cannot bypass the coordinator's permissions."
+      ],
+      "testing": [
+        "Transport authentication, scoped grant/replay/revocation, path and range validation, LAN reachability, legacy worker compatibility, peer failure and audit-redaction tests; threat-model review."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api"
+      ],
+      "github_milestone_target": "0.16.0",
+      "github_issue": 92,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/92"
+    },
+    {
+      "id": "BS-089",
+      "target_version": "0.17.0",
+      "title": "Optional peer-assisted Blender and project archive distribution",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-082",
+        "BS-086",
+        "BS-087",
+        "BS-024",
+        "BS-088"
+      ],
+      "requirements": [
+        "Use the authenticated peer-transfer foundation to offer verified Blender installation archives and complete immutable .blend/ZIP project archives from eligible workers. Retain original verified archive bytes optionally under bounded cache policies; current extracted Blender/project trees are not substitutes for original archive checksums.",
+        "Select exact Blender version, OS, architecture and trusted manifest hash or project content hash. Prefer local installed/cached artifacts, then choose among verified coordinator and authorized peers using availability, measured throughput, disk/network load and resource headroom; prefer idle peers where practical. Add NAS as a candidate when BS-034 is available.",
+        "Keep the coordinator and approved official upstream sources (Blender builds only) as fallbacks; do not require peer transfer for job execution. Verify full SHA-256 before atomic publication and local installation/extraction; never run Blender from a peer share or copy an unverified installed directory.",
+        "Integrate outgoing serving and incoming downloads with shared bandwidth, disk reserves and resource policies. Bound fan-out, avoid duplicate transfers and unnecessary cache retention, pause serving when it harms active renders, and show transfer source, rate, cache usage and fallback reasons.",
+        "Benchmark coordinator-only versus peer-assisted distribution on representative LANs and worker counts, including cold cache, mixed OS/architecture and busy/idle peers. Enable peer distribution only when it demonstrably benefits transfer latency or coordinator load without unacceptable render impact; keep an explicit opt-out."
+      ],
+      "interfaces": "Worker, coordinator, scheduler, dashboard, API",
+      "acceptance_criteria": [
+        "An enrolled worker missing a build or project can retrieve the exact verified archive from an authorized peer, install/extract locally and render correctly; mismatched platform or corrupted bytes are rejected.",
+        "If a peer disappears, is busy or has evicted an archive, the worker safely uses a verified coordinator source or approved Blender upstream fallback, with no dependency on peer availability.",
+        "Report coordinator traffic reduction, total LAN bytes, time-to-ready, disk overhead and render throughput impact; document measured deployment recommendations and any go/no-go limits."
+      ],
+      "testing": [
+        "Multi-worker integration tests for exact build/project identity, retained archive integrity, corrupted and unreachable peers, coordinator fallback, cache eviction/pinning, bandwidth and rendering contention, and mixed-OS LAN benchmarks."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "type: feature",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: scheduler",
+        "priority: medium"
+      ],
+      "github_milestone_target": "0.17.0",
+      "github_issue": 93,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/93"
     }
   ]
 }

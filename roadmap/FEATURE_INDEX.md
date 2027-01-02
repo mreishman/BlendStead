@@ -33,6 +33,8 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-081 | [Multiple-file drag-and-drop uploads](0.12.0.md) | 0.12.0 | high | planned | BS-006 |
 | BS-082 | [Background project downloads and worker cache prefetch](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-009 |
 | BS-083 | [Progressive upload validation and early project preparation](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-082 |
+| BS-086 | [Centralized Blender build download deduplication](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-009 |
+| BS-087 | [Blender version management and download progress dashboard](0.12.0.md) | 0.12.0 | high | planned | BS-001, BS-003, BS-009, BS-086 |
 | BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
 | BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
 | BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
@@ -46,24 +48,26 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-017 | [Idle, application and resource policies](0.14.0.md) | 0.14.0 | high | planned | BS-003, BS-016 |
 | BS-018 | [Desktop tray controls](0.14.0.md) | 0.14.0 | medium | planned | BS-016, BS-017 |
 | BS-019 | [Worker outage recovery and output spool](0.14.0.md) | 0.14.0 | critical | planned | BS-004, BS-007, BS-015 |
-| BS-085 | [Resource-aware background project preparation policies](0.14.0.md) | 0.14.0 | high | planned | BS-082, BS-084, BS-016, BS-017 |
+| BS-085 | [Resource-aware background project preparation policies](0.14.0.md) | 0.14.0 | high | planned | BS-082, BS-084, BS-016, BS-017, BS-086 |
 | BS-020 | [Multi-GPU device allocation](0.15.0.md) | 0.15.0 | high | planned | BS-003, BS-013, BS-017 |
 | BS-021 | [Memory-aware scheduling and configuration benchmarks](0.15.0.md) | 0.15.0 | high | planned | BS-014, BS-015, BS-020 |
 | BS-022 | [Cross-platform reference rendering](0.15.0.md) | 0.15.0 | high | planned | BS-004, BS-007, BS-020 |
 | BS-023 | [Coordinator restart and output reconciliation](0.15.0.md) | 0.15.0 | critical | planned | BS-019 |
-| BS-024 | [Caching and bandwidth controls](0.15.0.md) | 0.15.0 | high | planned | BS-019, BS-014, BS-082, BS-085 |
+| BS-024 | [Caching and bandwidth controls](0.15.0.md) | 0.15.0 | high | planned | BS-019, BS-014, BS-082, BS-085, BS-086, BS-087 |
 | BS-025 | [Individual worker authentication](0.16.0.md) | 0.16.0 | critical | planned | BS-008 |
 | BS-026 | [Granular API and MCP permissions](0.16.0.md) | 0.16.0 | critical | planned | BS-025 |
 | BS-027 | [Audit history and secure command protocol](0.16.0.md) | 0.16.0 | critical | planned | BS-025, BS-026 |
 | BS-064 | [MCP Streamable HTTP transport and scoped tool gating](0.16.0.md) | 0.16.0 | high | planned | BS-025, BS-026, BS-060 |
 | BS-065 | [MCP structured contract suite and workflow prompts](0.16.0.md) | 0.16.0 | medium | planned | BS-061, BS-062, BS-064 |
+| BS-088 | [Authenticated worker-to-worker artifact transfer foundation](0.16.0.md) | 0.16.0 | high | planned | BS-024, BS-025, BS-026, BS-027 |
 | BS-028 | [Remote worker updates and rollback](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-023 |
 | BS-029 | [Centralized configuration and diagnostics](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-016 |
 | BS-030 | [Docker and TrueNAS deployment](0.17.0.md) | 0.17.0 | high | planned | BS-025 |
 | BS-031 | [Backup, job snapshots and restoration](0.17.0.md) | 0.17.0 | critical | planned | BS-023, BS-027 |
+| BS-089 | [Optional peer-assisted Blender and project archive distribution](0.17.0.md) | 0.17.0 | medium | planned | BS-082, BS-086, BS-087, BS-024, BS-088 |
 | BS-032 | [Wake, sleep and shutdown](0.18.0.md) | 0.18.0 | high | planned | BS-016, BS-027 |
 | BS-033 | [Energy-aware scheduling and estimates](0.18.0.md) | 0.18.0 | medium | planned | BS-014, BS-032, BS-004 |
-| BS-034 | [Optional shared NAS transport](0.19.0.md) | 0.19.0 | high | planned | BS-024, BS-025, BS-031 |
+| BS-034 | [Optional shared NAS transport](0.19.0.md) | 0.19.0 | high | planned | BS-024, BS-025, BS-031, BS-086, BS-087 |
 | BS-035 | [Content-addressed assets and incremental uploads](0.19.0.md) | 0.19.0 | high | planned | BS-004, BS-024, BS-031 |
 | BS-036 | [Project archive and storage lifecycle](0.19.0.md) | 0.19.0 | high | planned | BS-031, BS-035 |
 | BS-037 | [Project collections and revisions](0.20.0.md) | 0.20.0 | high | planned | BS-004, BS-035, BS-036 |
@@ -179,3 +183,7 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-083 | [#87](https://github.com/mreishman/BlendStead/issues/87) | 0.12.0 |
 | BS-084 | [#88](https://github.com/mreishman/BlendStead/issues/88) | 0.13.0 |
 | BS-085 | [#89](https://github.com/mreishman/BlendStead/issues/89) | 0.14.0 |
+| BS-086 | [#90](https://github.com/mreishman/BlendStead/issues/90) | 0.12.0 |
+| BS-087 | [#91](https://github.com/mreishman/BlendStead/issues/91) | 0.12.0 |
+| BS-088 | [#92](https://github.com/mreishman/BlendStead/issues/92) | 0.16.0 |
+| BS-089 | [#93](https://github.com/mreishman/BlendStead/issues/93) | 0.17.0 |

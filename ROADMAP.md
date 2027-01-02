@@ -10,12 +10,12 @@ Architecture: [BLUEPRINT.md](BLUEPRINT.md). Canonical tracking: [roadmap.json](r
 |---|---|---|---:|
 | 0.10.0 | [Per-job worker OS and release hardening](roadmap/0.10.0.md) | planned | 11 |
 | 0.11.0 | [Worker visibility](roadmap/0.11.0.md) | planned | 4 |
-| 0.12.0 | [Farm intelligence](roadmap/0.12.0.md) | planned | 14 |
+| 0.12.0 | [Farm intelligence](roadmap/0.12.0.md) | planned | 16 |
 | 0.13.0 | [Scheduling and job control](roadmap/0.13.0.md) | planned | 9 |
 | 0.14.0 | [Worker availability and outage recovery](roadmap/0.14.0.md) | planned | 5 |
 | 0.15.0 | [Hardware optimization and restart recovery](roadmap/0.15.0.md) | planned | 5 |
-| 0.16.0 | [Security foundations](roadmap/0.16.0.md) | planned | 5 |
-| 0.17.0 | [Centralized farm management](roadmap/0.17.0.md) | planned | 4 |
+| 0.16.0 | [Security foundations](roadmap/0.16.0.md) | planned | 6 |
+| 0.17.0 | [Centralized farm management](roadmap/0.17.0.md) | planned | 5 |
 | 0.18.0 | [Power and energy management](roadmap/0.18.0.md) | planned | 2 |
 | 0.19.0 | [Storage and assets](roadmap/0.19.0.md) | planned | 3 |
 | 0.20.0 | [Projects and revisions](roadmap/0.20.0.md) | planned | 3 |
