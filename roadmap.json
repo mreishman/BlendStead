@@ -35,6 +35,12 @@
   ],
   "releases": [
     {
+      "version": "0.10.0",
+      "title": "Per-job worker OS and release hardening",
+      "objective": "Finish the existing operating-system selection release safely, preserve installation guidance, and qualify all supported packages before moving on to 0.11.0.",
+      "status": "planned"
+    },
+    {
       "version": "0.11.0",
       "title": "Worker visibility",
       "objective": "Existing Phase 11 scope; baseline dependency for the expanded plan.",
@@ -2294,6 +2300,732 @@
         "deferred"
       ],
       "github_milestone_target": "Future / Backlog"
+    },
+    {
+      "id": "BS-060",
+      "target_version": "0.12.0",
+      "title": "MCP LAN discovery and connection resilience",
+      "priority": "high",
+      "dependencies": [
+        "BS-001"
+      ],
+      "requirements": [
+        "Support mDNS coordinator auto-discovery inside blendstead-mcp with explicit BLENDSTEAD_URL override and clear unreachable/timeout diagnostics.",
+        "Expose coordinator protocol version and capability flags during MCP initialization; reconnect with bounded backoff after brief LAN drops or coordinator restarts without crashing the MCP server."
+      ],
+      "interfaces": "MCP, coordinator, CLI",
+      "acceptance_criteria": [
+        "An MCP client discovers the coordinator on a multicast-enabled LAN with no hardcoded IP and falls back cleanly to BLENDSTEAD_URL.",
+        "A coordinator restart surfaces structured reconnecting/unavailable status and recovers automatically without requiring an agent restart."
+      ],
+      "testing": [
+        "mDNS discovery/fallback, version-skew, timeout, reconnect/backoff and unreachable-coordinator error tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: cli"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 64,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/64"
+    },
+    {
+      "id": "BS-061",
+      "target_version": "0.12.0",
+      "title": "MCP live resources and bounded log access",
+      "priority": "high",
+      "dependencies": [
+        "BS-006",
+        "BS-060"
+      ],
+      "requirements": [
+        "Expose read-only MCP resources for farm status, worker capabilities/health, job summaries and bounded tail logs/diagnostics (e.g., blendstead://farm/status, blendstead://jobs/{id}, blendstead://jobs/{id}/logs, blendstead://workers/{id}/capabilities).",
+        "Enforce strict size/line bounds and pagination on log and listing payloads so agents cannot accidentally flood their context window; redact tokens and secrets from all returned resources and errors."
+      ],
+      "interfaces": "MCP, coordinator, API",
+      "acceptance_criteria": [
+        "Agents can read live farm, worker and job state via MCP resources without polling individual mutation/query tools.",
+        "Oversized logs return truncated bounded tails with continuation metadata and zero leaked credentials."
+      ],
+      "testing": [
+        "Resource URI schema, truncation/pagination, secret-redaction and concurrent-read stress tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 65,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/65"
+    },
+    {
+      "id": "BS-062",
+      "target_version": "0.13.0",
+      "title": "MCP idempotent mutations and dry-run submissions",
+      "priority": "critical",
+      "dependencies": [
+        "BS-010",
+        "BS-012",
+        "BS-060"
+      ],
+      "requirements": [
+        "Support optional idempotency_key on MCP job submissions and retryable write tools so timed-out agent retries return the existing job/operation instead of creating duplicates.",
+        "Support dry_run=true on submit/edit tools returning structured blocking versus advisory validation, and honor optimistic concurrency tokens on concurrent job edits."
+      ],
+      "interfaces": "MCP, coordinator, API, CLI",
+      "acceptance_criteria": [
+        "Retrying a submit_job call with the same idempotency_key returns the original job ID without queuing a duplicate.",
+        "Conflicting MCP and dashboard edits fail cleanly with structured conflict details instead of silently overwriting state."
+      ],
+      "testing": [
+        "Duplicate-request replay, timeout-retry, dry-run validation and optimistic-concurrency conflict tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: critical",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api",
+        "area: cli"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 66,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/66"
+    },
+    {
+      "id": "BS-063",
+      "target_version": "0.13.0",
+      "title": "MCP bounded frame and tile preview payloads",
+      "priority": "medium",
+      "dependencies": [
+        "BS-007",
+        "BS-061"
+      ],
+      "requirements": [
+        "Add an MCP tool to return a downscaled PNG preview for a specified job frame or Cycles tile with strict maximum dimension and byte-size caps.",
+        "Include frame provenance metadata (worker, OS, backend, Blender version, validation status) alongside the preview; never stream raw multi-hundred-MB EXRs inline."
+      ],
+      "interfaces": "MCP, coordinator, API",
+      "acceptance_criteria": [
+        "A multimodal agent can inspect a rendered frame preview mid-job within configured size limits and retrieve matching provenance metadata.",
+        "Missing or invalid frames return structured status codes instead of corrupt image payloads."
+      ],
+      "testing": [
+        "Downscaling cap, EXR-to-PNG preview conversion, missing/corrupt frame and provenance metadata tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: medium",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 67,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/67"
+    },
+    {
+      "id": "BS-064",
+      "target_version": "0.16.0",
+      "title": "MCP Streamable HTTP transport and scoped tool gating",
+      "priority": "high",
+      "dependencies": [
+        "BS-025",
+        "BS-026",
+        "BS-060"
+      ],
+      "requirements": [
+        "Support both stdio (local desktop agents) and authenticated Streamable HTTP/SSE transport for remote or containerized LAN agents, requiring explicit auth token configuration.",
+        "Dynamically gate advertised MCP tools by coordinator capability flags and granted token scopes so read-only tokens do not expose destructive, power, update or allow_scripts=true actions."
+      ],
+      "interfaces": "MCP, coordinator, API, docs",
+      "acceptance_criteria": [
+        "An unauthenticated HTTP MCP connection is rejected; a monitor-scoped token sees and can invoke only read-only tools/resources.",
+        "Existing stdio workflows continue to work with explicit token/URL env hygiene."
+      ],
+      "testing": [
+        "stdio and HTTP transport smoke tests, scope-based tool-listing tests and unauthorized invocation rejection tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.16.0",
+      "github_issue": 68,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/68"
+    },
+    {
+      "id": "BS-065",
+      "target_version": "0.16.0",
+      "title": "MCP structured contract suite and workflow prompts",
+      "priority": "medium",
+      "dependencies": [
+        "BS-061",
+        "BS-062",
+        "BS-064"
+      ],
+      "requirements": [
+        "Ship reusable MCP prompt templates for common operator workflows (preflight check, queue optimization, failure diagnosis, worker health review) returning structured steps and stable IDs.",
+        "Add an automated CI contract test suite validating MCP tool schemas, error codes, redaction rules and backwards compatibility before each minor release."
+      ],
+      "interfaces": "MCP, CI, docs",
+      "acceptance_criteria": [
+        "CI fails on breaking MCP tool schema changes or unredacted secret leaks.",
+        "Built-in workflow prompts execute cleanly against a local coordinator with scoped read-only credentials where appropriate."
+      ],
+      "testing": [
+        "Automated MCP schema snapshot, prompt rendering, error-code parity and CI regression tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: medium",
+        "type: feature",
+        "area: mcp",
+        "area: ci-cd"
+      ],
+      "github_milestone_target": "0.16.0",
+      "github_issue": 69,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/69"
+    },
+    {
+      "id": "BS-066",
+      "target_version": "0.10.0",
+      "title": "Preserve documentation and synchronize the 0.10.0 branch",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Integrate latest main into the 0.10.0 release branch without dropping roadmap, issue-tracking or CI fixes; resolve conflicts deliberately.",
+        "Restore published download/PyPI links, TrueNAS SCALE YAML and persistent dataset/token instructions, and the authoritative roadmap reference in BLUEPRINT.md. Keep version references accurate until publication."
+      ],
+      "interfaces": "Repository, docs",
+      "acceptance_criteria": [
+        "PR #63 retains existing main documentation, structured roadmap and validation while preserving the OS-selection changes; mergeability checked against the latest main."
+      ],
+      "testing": [
+        "Review merge diff against both parents and run roadmap validation and documentation smoke checks."
+      ],
+      "issue_type": "bug",
+      "github_labels": [
+        "bug",
+        "priority: high",
+        "area: ci-cd",
+        "type: bug"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 70,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/70"
+    },
+    {
+      "id": "BS-067",
+      "target_version": "0.10.0",
+      "title": "Coordinator capability detection and safe mixed-version OS submission",
+      "priority": "critical",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Expose a documented additive capability flag for per-job OS restrictions via the coordinator health/capability response; legacy or missing flags are treated conservatively.",
+        "Before restricted submissions, CLI, MCP and Blender add-on verify support and fail clearly on older/unreachable coordinators rather than accepting silently unrestricted jobs. Verify the accepted response and do not silently retry or cancel unexpected submissions; unrestricted jobs retain backward compatibility.",
+        "Keep capability negotiation small and reusable by BS-060; full reconnect and protocol negotiation remain in 0.12.0."
+      ],
+      "interfaces": "Coordinator, API, CLI, MCP, Blender add-on",
+      "acceptance_criteria": [
+        "0.10 clients reject OS-restricted submissions to 0.9 coordinators before queuing work; 0.9 clients and Any OS submissions remain compatible with 0.10; supported restricted submissions persist the requested policy."
+      ],
+      "testing": [
+        "Mixed-version client/coordinator fixtures, missing/false flag, unavailable coordinator, malformed response and all submission client tests."
+      ],
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "type: feature",
+        "area: coordinator",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "priority: critical",
+        "area: blender-addon"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 71,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/71"
+    },
+    {
+      "id": "BS-068",
+      "target_version": "0.10.0",
+      "title": "OS-specific wait reasons for render, merge and encoding tasks",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Report wait reasons for runnable tile merge and video encode tasks as well as render tasks using the same OS restriction and existing scheduler eligibility rules.",
+        "Do not treat blocked follow-up dependencies as worker mismatches; distinguish disabled, draining, unavailable and failure-blocked workers when determining whether a job can progress."
+      ],
+      "interfaces": "Dashboard, coordinator, API",
+      "acceptance_criteria": [
+        "A Windows-only job whose render completes before the Windows worker disappears shows a clear wait reason for stitching or encoding, and resumes when an eligible worker returns."
+      ],
+      "testing": [
+        "Queued render, merge and encode cases; unfinished dependencies, disabled/draining workers and mixed-OS availability."
+      ],
+      "issue_type": "bug",
+      "github_labels": [
+        "bug",
+        "priority: high",
+        "area: coordinator",
+        "area: dashboard",
+        "area: scheduler",
+        "type: bug"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 72,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/72"
+    },
+    {
+      "id": "BS-069",
+      "target_version": "0.10.0",
+      "title": "Document render consistency limits of operating-system restrictions",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Explain that matching OS alone does not guarantee identical results across GPU backends, Blender versions, drivers, hardware or settings; provide concise submission guidance for tiled stills and animations.",
+        "Recommend matching relevant Blender versions and device/backend settings where possible; do not claim deterministic results or implement visual analysis here."
+      ],
+      "interfaces": "Dashboard, Blender add-on, CLI, MCP, docs",
+      "acceptance_criteria": [
+        "User-visible help and README explain the limits and available controls without promising identical output."
+      ],
+      "testing": [
+        "Documentation review and UI help smoke tests."
+      ],
+      "issue_type": "documentation",
+      "github_labels": [
+        "documentation",
+        "priority: high",
+        "area: dashboard",
+        "area: cli",
+        "area: blender-addon",
+        "type: documentation"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 73,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/73"
+    },
+    {
+      "id": "BS-070",
+      "target_version": "0.10.0",
+      "title": "OS restriction regression and submission interface coverage",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-067",
+        "BS-068"
+      ],
+      "requirements": [
+        "Extend tests for OS selection to tiled renders, stitching, encoding, adaptive chunk resizing, multi-scene jobs, retries, combined device/OS constraints and Any OS.",
+        "Verify dashboard payload, CLI flag, MCP submit_job and render_file, and add-on payload; test mixed-version rejection and legacy workers. Cover the original Phase 10 acceptance criteria."
+      ],
+      "interfaces": "Coordinator, worker, API, CLI, MCP, Blender add-on, dashboard, CI",
+      "acceptance_criteria": [
+        "Restricted jobs never dispatch any render or follow-up task to a disallowed OS; settings survive retries/rechunking; all submission surfaces preserve and validate the choice."
+      ],
+      "testing": [
+        "Parameterized cross-platform eligibility integration tests, client contract tests and existing real Blender smoke tests where feasible."
+      ],
+      "issue_type": "testing",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: dashboard",
+        "area: api",
+        "area: cli",
+        "area: mcp",
+        "area: blender-addon",
+        "area: scheduler",
+        "area: ci-cd",
+        "type: testing"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 74,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/74"
+    },
+    {
+      "id": "BS-071",
+      "target_version": "0.10.0",
+      "title": "Verify upgrade from 0.9.0 to 0.10.0",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-067"
+      ],
+      "requirements": [
+        "Use a reproducible 0.9.0-created data directory/database fixture with queued, running and completed jobs, workers, project metadata and output files; back up before upgrade.",
+        "Verify legacy settings default to Any OS, existing identities/settings/results remain available, compatible old workers can register, and new restricted jobs are enforced. Document safe rollback limits and any interrupted task behavior."
+      ],
+      "interfaces": "Coordinator, worker, CI, docs",
+      "acceptance_criteria": [
+        "Upgrade fixture preserves accepted frames, job history and metadata; queued jobs remain usable; no requirement to recreate the farm."
+      ],
+      "testing": [
+        "Upgrade from released schema, legacy settings/worker compatibility, restart and backup smoke tests."
+      ],
+      "issue_type": "testing",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: worker",
+        "area: coordinator",
+        "area: database",
+        "area: ci-cd",
+        "type: testing"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 75,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/75"
+    },
+    {
+      "id": "BS-072",
+      "target_version": "0.10.0",
+      "title": "Validate documented TrueNAS SCALE coordinator deployment",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-066"
+      ],
+      "requirements": [
+        "Smoke-test the documented pinned-package container configuration, explicit URL with mDNS disabled, mapped port, persistent data mount, token retrieval and restart.",
+        "Test registration from a separate worker; verify upgrade guidance and record which container/TrueNAS versions were actually tested. If real TrueNAS hardware is unavailable, document container-only evidence and the outstanding hardware check; do not claim native appliance validation.",
+        "Maintain lightweight deployment guidance; maintained Docker images remain BS-030 (0.17.0)."
+      ],
+      "interfaces": "Coordinator, packaging, docs",
+      "acceptance_criteria": [
+        "Container starts, worker connects, token/database/results persist after restart, and actual TrueNAS test status is explicitly recorded."
+      ],
+      "testing": [
+        "Container startup/restart, persistent volume and registration smoke tests; optional real TrueNAS SCALE deployment."
+      ],
+      "issue_type": "testing",
+      "github_labels": [
+        "enhancement",
+        "area: coordinator",
+        "priority: medium",
+        "area: ci-cd",
+        "type: testing"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 76,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/76"
+    },
+    {
+      "id": "BS-073",
+      "target_version": "0.10.0",
+      "title": "Complete five-package PyPI publishing",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Add CLI and MCP to the tagged CI PyPI publishing matrix alongside core, coordinator and worker; retain approval environments and verified artifacts.",
+        "Configure or verify each package's trusted publisher and tag environment permissions; retire or restrict the 0.9-only supplemental workflow so it cannot publish wrong-version artifacts. Preserve manual approval and no publication on ordinary CI."
+      ],
+      "interfaces": "CI, packaging, docs",
+      "acceptance_criteria": [
+        "Approved tagged release can publish all five matching wheel/sdist pairs; package metadata and checksums verified; ordinary PR/push cannot publish."
+      ],
+      "testing": [
+        "Matrix/version/checksum checks, dry-run artifact validation, explicit trusted publisher/environment configuration evidence before publishing."
+      ],
+      "issue_type": "task",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: ci-cd",
+        "type: task"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 77,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/77"
+    },
+    {
+      "id": "BS-074",
+      "target_version": "0.10.0",
+      "title": "Release qualification and automated readiness checks",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-066",
+        "BS-070",
+        "BS-071",
+        "BS-072",
+        "BS-073",
+        "BS-075",
+        "BS-076"
+      ],
+      "requirements": [
+        "Investigate cancelled macOS installer verification in PR #63 and cancelled macOS test in the prior main run; rerun and require success for every required platform check.",
+        "Verify version consistency across workspace/packages/extension, all five expected distributions, metadata, checksums, installation and native verification, roadmap consistency and release notes. A cancelled or skipped required verification is not success.",
+        "Reuse existing release gates rather than weakening them; verify the new release against the latest integrated main and record CI links and untested hardware."
+      ],
+      "interfaces": "CI, packaging, docs",
+      "acceptance_criteria": [
+        "Windows/macOS/Linux tests, builds, wheel/source installs, native installers and required real-Blender checks pass for the exact release candidate; publication remains gated by approval; no missing required artifacts."
+      ],
+      "testing": [
+        "CI qualification, negative gate tests for failed/cancelled jobs and missing or wrong-version artifacts, manual release checklist."
+      ],
+      "issue_type": "testing",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: ci-cd",
+        "type: testing"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 80,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/80"
+    },
+    {
+      "id": "BS-075",
+      "target_version": "0.10.0",
+      "title": "Normalize line endings in the 0.10.0 changes",
+      "priority": "low",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Introduce or reconcile .gitattributes for text files, preserving intentional platform-specific script endings and binary assets.",
+        "Normalize affected files without changing functional behavior; avoid a repository-wide cosmetic rewrite."
+      ],
+      "interfaces": "Repository, CI",
+      "acceptance_criteria": [
+        "PR diff no longer contains unnecessary LF/CRLF churn in the add-on, MCP and package metadata; platform builds remain valid."
+      ],
+      "testing": [
+        "git diff --check, normalized diff review, cross-platform package smoke checks."
+      ],
+      "issue_type": "technical-debt",
+      "github_labels": [
+        "enhancement",
+        "area: ci-cd",
+        "priority: low",
+        "type: technical-debt"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 78,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/78"
+    },
+    {
+      "id": "BS-076",
+      "target_version": "0.10.0",
+      "title": "Finalize 0.10.0 release notes and pull request evidence",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-066",
+        "BS-069"
+      ],
+      "requirements": [
+        "Complete PR #63 summary, linked issues, test and upgrade evidence, limitations and risks; use Refs or Closes only as appropriate.",
+        "Finalize release notes with OS selection, package metadata, compatibility and installation guidance; remove development designation when preparing the actual release and do not claim unpublished packages or untested hardware."
+      ],
+      "interfaces": "Docs, PR #63, release notes",
+      "acceptance_criteria": [
+        "PR and release notes accurately describe the candidate, evidence and limitations; published-version references are updated at the correct stage."
+      ],
+      "testing": [
+        "Review against actual diff, release checklist and available CI evidence."
+      ],
+      "issue_type": "documentation",
+      "github_labels": [
+        "documentation",
+        "priority: medium",
+        "area: ci-cd",
+        "type: documentation"
+      ],
+      "github_milestone_target": "0.10.0",
+      "github_issue": 79,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/79"
+    },
+    {
+      "id": "BS-077",
+      "target_version": "0.11.0",
+      "title": "Worker OS filters and job queue OS indicators",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [],
+      "requirements": [
+        "Display requested OS in the job queue, and support filtering workers by OS and jobs by requested OS. Preserve existing search/order/priority controls and Any OS/unknown handling.",
+        "Keep UI changes lightweight and integrate with BS-001 worker visibility rather than introducing a redesign."
+      ],
+      "interfaces": "Dashboard, API",
+      "acceptance_criteria": [
+        "Users can filter mixed-OS workers and find OS-restricted jobs without opening each job; queue ordering and live updates remain correct."
+      ],
+      "testing": [
+        "Dashboard filter, default/unknown values, live update and queue ordering regressions."
+      ],
+      "issue_type": "enhancement",
+      "github_labels": [
+        "enhancement",
+        "area: dashboard",
+        "area: api",
+        "priority: medium",
+        "type: enhancement"
+      ],
+      "github_milestone_target": "0.11.0",
+      "github_issue": 81,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/81"
+    },
+    {
+      "id": "BS-078",
+      "target_version": "0.12.0",
+      "title": "Eligible worker preview during job submission",
+      "priority": "high",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-010",
+        "BS-067",
+        "BS-068"
+      ],
+      "requirements": [
+        "Extend BS-010 preflight with a live advisory count and concise per-worker match summary for requested OS, Blender version, engine, device/backend and current availability using shared eligibility logic.",
+        "Allow submission with zero currently matching workers, clearly warn that it will wait, and distinguish unavailable capacity from invalid settings; do not reserve workers or promise start time."
+      ],
+      "interfaces": "Dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "Changing OS/device updates match counts and reasons; no available match warns rather than prevents a valid queued submission; preview and scheduler agree for the same snapshot."
+      ],
+      "testing": [
+        "Shared eligibility/preflight fixtures, mixed OS/backend, disabled/draining/unprobed worker, zero matches and changing availability tests."
+      ],
+      "issue_type": "enhancement",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: scheduler",
+        "type: enhancement"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 82,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/82"
+    },
+    {
+      "id": "BS-079",
+      "target_version": "0.12.0",
+      "title": "Platform-specific project inspection feasibility",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "feasibility",
+      "dependencies": [],
+      "requirements": [
+        "Investigate the fact that project inspection occurs before job OS selection; assess platform-specific assets, drivers, scripts and dependencies using safe fixtures.",
+        "Determine whether optional inspection OS preference, reinspection or documentation alone is appropriate. Keep existing inspection behavior by default and document supported/unsupported cases; implement only if justified in a separately scoped issue."
+      ],
+      "interfaces": "Coordinator, worker, API, docs",
+      "acceptance_criteria": [
+        "Reproducible findings, impact on restricted jobs and go/no-go decision recorded; known limitations clearly documented."
+      ],
+      "testing": [
+        "Cross-platform inspection fixtures and comparison of actual inspection results."
+      ],
+      "issue_type": "research",
+      "github_labels": [
+        "enhancement",
+        "area: worker",
+        "area: coordinator",
+        "area: scheduler",
+        "priority: medium",
+        "type: research",
+        "needs-research"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 83,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/83"
+    },
+    {
+      "id": "BS-080",
+      "target_version": "0.13.0",
+      "title": "Detailed worker eligibility diagnostics",
+      "priority": "medium",
+      "status": "planned",
+      "kind": "implementation",
+      "dependencies": [
+        "BS-068",
+        "BS-078",
+        "BS-013"
+      ],
+      "requirements": [
+        "Extend shared eligibility reason codes from BS-068 and submission preview BS-078 to explain each worker's eligibility for specific queued work, including OS, version, engine, backend, availability, worker/group restriction and failure blocks.",
+        "Integrate with BS-014/BS-015 scheduling and failure diagnostics; distinguish hard constraints, dependency waits, transient availability and unknown capabilities without duplicating schedulers."
+      ],
+      "interfaces": "Coordinator, dashboard, API, CLI, MCP",
+      "acceptance_criteria": [
+        "For a blocked job or idle worker, structured reasons identify the relevant constraint and next action; diagnostics agree with the actual claim decision."
+      ],
+      "testing": [
+        "Eligibility reason matrix, grouped/individual assignments, blocked dependencies, unsupported capabilities and API/MCP parity tests."
+      ],
+      "issue_type": "enhancement",
+      "github_labels": [
+        "enhancement",
+        "area: coordinator",
+        "area: dashboard",
+        "area: api",
+        "area: mcp",
+        "area: scheduler",
+        "priority: medium",
+        "type: enhancement"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 84,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/84"
     }
   ]
 }

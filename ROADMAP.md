@@ -1,6 +1,6 @@
 # BlendStead development roadmap
 
-Approved planning direction: advanced local render farm, Blender production management and external AI automation. Baseline releases 0.12.0–0.25.0 are flexible; 0.11.0 preserves earlier Workers-page plans. All target features remain planned unless evidence is recorded. No release dates are promised.
+Approved planning direction: advanced local render farm, Blender production management and external AI automation. The 0.10.0 release-hardening milestone precedes the worker-visibility work. Baseline releases 0.12.0–0.25.0 are flexible; 0.11.0 preserves earlier Workers-page plans. All target features remain planned unless evidence is recorded. No release dates are promised.
 
 Architecture: [BLUEPRINT.md](BLUEPRINT.md). Canonical tracking: [roadmap.json](roadmap.json). Search by stable ID in the [feature index](roadmap/FEATURE_INDEX.md).
 
@@ -8,12 +8,13 @@ Architecture: [BLUEPRINT.md](BLUEPRINT.md). Canonical tracking: [roadmap.json](r
 
 | Version | Theme | Status | Feature groups |
 |---|---|---|---:|
-| 0.11.0 | [Worker visibility](roadmap/0.11.0.md) | planned | 3 |
-| 0.12.0 | [Farm intelligence](roadmap/0.12.0.md) | planned | 7 |
-| 0.13.0 | [Scheduling and job control](roadmap/0.13.0.md) | planned | 5 |
+| 0.10.0 | [Per-job worker OS and release hardening](roadmap/0.10.0.md) | planned | 11 |
+| 0.11.0 | [Worker visibility](roadmap/0.11.0.md) | planned | 4 |
+| 0.12.0 | [Farm intelligence](roadmap/0.12.0.md) | planned | 11 |
+| 0.13.0 | [Scheduling and job control](roadmap/0.13.0.md) | planned | 8 |
 | 0.14.0 | [Worker availability and outage recovery](roadmap/0.14.0.md) | planned | 4 |
 | 0.15.0 | [Hardware optimization and restart recovery](roadmap/0.15.0.md) | planned | 5 |
-| 0.16.0 | [Security foundations](roadmap/0.16.0.md) | planned | 3 |
+| 0.16.0 | [Security foundations](roadmap/0.16.0.md) | planned | 5 |
 | 0.17.0 | [Centralized farm management](roadmap/0.17.0.md) | planned | 4 |
 | 0.18.0 | [Power and energy management](roadmap/0.18.0.md) | planned | 2 |
 | 0.19.0 | [Storage and assets](roadmap/0.19.0.md) | planned | 3 |
@@ -53,7 +54,7 @@ Architecture: [BLUEPRINT.md](BLUEPRINT.md). Canonical tracking: [roadmap.json](r
 
 Edit roadmap.json and its matching Markdown specifications/index/overview together. Use stable feature IDs, track dependencies and statuses; add new minor releases if scope grows. Mark done only after acceptance criteria are verified (link evidence in a feature evidence field if available). Run `uv run pytest tests/unit/test_roadmap.py` to validate the tracking files; CI's existing pytest suite runs the same test.
 
-The original phases 1–12 remain in BLUEPRINT.md as historical architecture and baseline context. In case of differing future target versions, this roadmap takes precedence. The 0.10.0 release branch is not modified by this planning change.
+The original phases 1–12 remain in BLUEPRINT.md as historical architecture and baseline context. In case of differing future target versions, this roadmap takes precedence. The 0.10.0 milestone tracks release hardening; the original release branch is not modified by this planning change.
 
 ## GitHub development tracking
 

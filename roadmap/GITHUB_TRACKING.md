@@ -1,16 +1,16 @@
 # GitHub tracking
 
-All 59 feature groups have an issue linked in roadmap.json and FEATURE_INDEX.md. Keep BS IDs stable even if target versions change. GitHub issues carry implementation checklists, acceptance criteria, test requirements, dependency references and priority/type/component labels. Types are labels (native issue types are not assumed available).
+All feature groups have an issue linked in roadmap.json and FEATURE_INDEX.md. Keep BS IDs stable even if target versions change. GitHub issues carry implementation checklists, acceptance criteria, test requirements, dependency references and priority/type/component labels. Types are labels (native issue types are not assumed available).
 
 ## Initial setup
 
-The issues are created. Actual milestone creation/assignment and label color configuration require GitHub CLI access with repository write permission. Run from the repository root after authenticating with `gh auth login`:
+The issues are created. To create any missing release milestones, reconcile milestone assignments or update label configuration, use GitHub CLI access with repository write permission. Run from the repository root after authenticating with `gh auth login`:
 
 ```sh
 python scripts/github_roadmap.py setup
 ```
 
-The command is idempotent: it creates missing milestones (0.11.0 through 0.25.0 plus Future / Backlog), updates configured custom labels, and assigns each existing roadmap issue to its planned milestone. It does not create duplicate issues or close any issue. No due dates are assumed. Verify the result at [milestones](https://github.com/mreishman/BlendStead/milestones).
+The command is idempotent: it creates missing milestones (0.10.0 through 0.25.0 plus Future / Backlog), updates configured custom labels, and assigns each existing roadmap issue to its planned milestone. It does not create duplicate issues or close any issue. No due dates are assumed. To create and assign only the new 0.10.0 milestone, run `python scripts/github_roadmap.py setup 0.10.0`. Verify the result at [milestones](https://github.com/mreishman/BlendStead/milestones).
 
 ## Live tracking
 
