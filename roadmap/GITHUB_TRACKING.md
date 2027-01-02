@@ -1,10 +1,10 @@
 # GitHub tracking
 
-All 59 feature groups have an issue linked in roadmap.json and FEATURE_INDEX.md. Keep BS IDs stable even if target versions change. GitHub issues carry implementation checklists, acceptance criteria, test requirements, dependency references and priority/type/component labels. Types are labels (native issue types are not assumed available).
+All feature groups have an issue linked in roadmap.json and FEATURE_INDEX.md. Keep BS IDs stable even if target versions change. GitHub issues carry implementation checklists, acceptance criteria, test requirements, dependency references and priority/type/component labels. Types are labels (native issue types are not assumed available).
 
 ## Initial setup
 
-The issues are created. Actual milestone creation/assignment and label color configuration require GitHub CLI access with repository write permission. Run from the repository root after authenticating with `gh auth login`:
+The issues and release milestones are created. To reconcile future milestone assignments or update label configuration, use GitHub CLI access with repository write permission. Run from the repository root after authenticating with `gh auth login`:
 
 ```sh
 python scripts/github_roadmap.py setup

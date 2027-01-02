@@ -2294,6 +2294,224 @@
         "deferred"
       ],
       "github_milestone_target": "Future / Backlog"
+    },
+    {
+      "id": "BS-060",
+      "target_version": "0.12.0",
+      "title": "MCP LAN discovery and connection resilience",
+      "priority": "high",
+      "dependencies": [
+        "BS-001"
+      ],
+      "requirements": [
+        "Support mDNS coordinator auto-discovery inside blendstead-mcp with explicit BLENDSTEAD_URL override and clear unreachable/timeout diagnostics.",
+        "Expose coordinator protocol version and capability flags during MCP initialization; reconnect with bounded backoff after brief LAN drops or coordinator restarts without crashing the MCP server."
+      ],
+      "interfaces": "MCP, coordinator, CLI",
+      "acceptance_criteria": [
+        "An MCP client discovers the coordinator on a multicast-enabled LAN with no hardcoded IP and falls back cleanly to BLENDSTEAD_URL.",
+        "A coordinator restart surfaces structured reconnecting/unavailable status and recovers automatically without requiring an agent restart."
+      ],
+      "testing": [
+        "mDNS discovery/fallback, version-skew, timeout, reconnect/backoff and unreachable-coordinator error tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: cli"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 64,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/64"
+    },
+    {
+      "id": "BS-061",
+      "target_version": "0.12.0",
+      "title": "MCP live resources and bounded log access",
+      "priority": "high",
+      "dependencies": [
+        "BS-006",
+        "BS-060"
+      ],
+      "requirements": [
+        "Expose read-only MCP resources for farm status, worker capabilities/health, job summaries and bounded tail logs/diagnostics (e.g., blendstead://farm/status, blendstead://jobs/{id}, blendstead://jobs/{id}/logs, blendstead://workers/{id}/capabilities).",
+        "Enforce strict size/line bounds and pagination on log and listing payloads so agents cannot accidentally flood their context window; redact tokens and secrets from all returned resources and errors."
+      ],
+      "interfaces": "MCP, coordinator, API",
+      "acceptance_criteria": [
+        "Agents can read live farm, worker and job state via MCP resources without polling individual mutation/query tools.",
+        "Oversized logs return truncated bounded tails with continuation metadata and zero leaked credentials."
+      ],
+      "testing": [
+        "Resource URI schema, truncation/pagination, secret-redaction and concurrent-read stress tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.12.0",
+      "github_issue": 65,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/65"
+    },
+    {
+      "id": "BS-062",
+      "target_version": "0.13.0",
+      "title": "MCP idempotent mutations and dry-run submissions",
+      "priority": "critical",
+      "dependencies": [
+        "BS-010",
+        "BS-012",
+        "BS-060"
+      ],
+      "requirements": [
+        "Support optional idempotency_key on MCP job submissions and retryable write tools so timed-out agent retries return the existing job/operation instead of creating duplicates.",
+        "Support dry_run=true on submit/edit tools returning structured blocking versus advisory validation, and honor optimistic concurrency tokens on concurrent job edits."
+      ],
+      "interfaces": "MCP, coordinator, API, CLI",
+      "acceptance_criteria": [
+        "Retrying a submit_job call with the same idempotency_key returns the original job ID without queuing a duplicate.",
+        "Conflicting MCP and dashboard edits fail cleanly with structured conflict details instead of silently overwriting state."
+      ],
+      "testing": [
+        "Duplicate-request replay, timeout-retry, dry-run validation and optimistic-concurrency conflict tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: critical",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api",
+        "area: cli"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 66,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/66"
+    },
+    {
+      "id": "BS-063",
+      "target_version": "0.13.0",
+      "title": "MCP bounded frame and tile preview payloads",
+      "priority": "medium",
+      "dependencies": [
+        "BS-007",
+        "BS-061"
+      ],
+      "requirements": [
+        "Add an MCP tool to return a downscaled PNG preview for a specified job frame or Cycles tile with strict maximum dimension and byte-size caps.",
+        "Include frame provenance metadata (worker, OS, backend, Blender version, validation status) alongside the preview; never stream raw multi-hundred-MB EXRs inline."
+      ],
+      "interfaces": "MCP, coordinator, API",
+      "acceptance_criteria": [
+        "A multimodal agent can inspect a rendered frame preview mid-job within configured size limits and retrieve matching provenance metadata.",
+        "Missing or invalid frames return structured status codes instead of corrupt image payloads."
+      ],
+      "testing": [
+        "Downscaling cap, EXR-to-PNG preview conversion, missing/corrupt frame and provenance metadata tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: medium",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.13.0",
+      "github_issue": 67,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/67"
+    },
+    {
+      "id": "BS-064",
+      "target_version": "0.16.0",
+      "title": "MCP Streamable HTTP transport and scoped tool gating",
+      "priority": "high",
+      "dependencies": [
+        "BS-025",
+        "BS-026",
+        "BS-060"
+      ],
+      "requirements": [
+        "Support both stdio (local desktop agents) and authenticated Streamable HTTP/SSE transport for remote or containerized LAN agents, requiring explicit auth token configuration.",
+        "Dynamically gate advertised MCP tools by coordinator capability flags and granted token scopes so read-only tokens do not expose destructive, power, update or allow_scripts=true actions."
+      ],
+      "interfaces": "MCP, coordinator, API, docs",
+      "acceptance_criteria": [
+        "An unauthenticated HTTP MCP connection is rejected; a monitor-scoped token sees and can invoke only read-only tools/resources.",
+        "Existing stdio workflows continue to work with explicit token/URL env hygiene."
+      ],
+      "testing": [
+        "stdio and HTTP transport smoke tests, scope-based tool-listing tests and unauthorized invocation rejection tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: high",
+        "type: feature",
+        "area: mcp",
+        "area: coordinator",
+        "area: api"
+      ],
+      "github_milestone_target": "0.16.0",
+      "github_issue": 68,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/68"
+    },
+    {
+      "id": "BS-065",
+      "target_version": "0.16.0",
+      "title": "MCP structured contract suite and workflow prompts",
+      "priority": "medium",
+      "dependencies": [
+        "BS-061",
+        "BS-062",
+        "BS-064"
+      ],
+      "requirements": [
+        "Ship reusable MCP prompt templates for common operator workflows (preflight check, queue optimization, failure diagnosis, worker health review) returning structured steps and stable IDs.",
+        "Add an automated CI contract test suite validating MCP tool schemas, error codes, redaction rules and backwards compatibility before each minor release."
+      ],
+      "interfaces": "MCP, CI, docs",
+      "acceptance_criteria": [
+        "CI fails on breaking MCP tool schema changes or unredacted secret leaks.",
+        "Built-in workflow prompts execute cleanly against a local coordinator with scoped read-only credentials where appropriate."
+      ],
+      "testing": [
+        "Automated MCP schema snapshot, prompt rendering, error-code parity and CI regression tests."
+      ],
+      "status": "planned",
+      "kind": "implementation",
+      "issue_type": "feature",
+      "github_labels": [
+        "enhancement",
+        "priority: medium",
+        "type: feature",
+        "area: mcp",
+        "area: ci-cd"
+      ],
+      "github_milestone_target": "0.16.0",
+      "github_issue": 69,
+      "github_issue_url": "https://github.com/mreishman/BlendStead/issues/69"
     }
   ]
 }

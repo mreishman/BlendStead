@@ -14,11 +14,15 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-008 | [Worker compatibility warnings](0.12.0.md) | 0.12.0 | high | planned | BS-001 |
 | BS-009 | [Storage and farm health overview](0.12.0.md) | 0.12.0 | high | planned | BS-004 |
 | BS-010 | [Submission preflight](0.12.0.md) | 0.12.0 | high | planned | BS-005, BS-008, BS-009 |
+| BS-060 | [MCP LAN discovery and connection resilience](0.12.0.md) | 0.12.0 | high | planned | BS-001 |
+| BS-061 | [MCP live resources and bounded log access](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-060 |
 | BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
 | BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
 | BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
 | BS-014 | [Performance-aware scheduling](0.13.0.md) | 0.13.0 | high | planned | BS-002, BS-005, BS-013 |
 | BS-015 | [Failure diagnostics and bounded retry](0.13.0.md) | 0.13.0 | critical | planned | BS-007, BS-008, BS-013 |
+| BS-062 | [MCP idempotent mutations and dry-run submissions](0.13.0.md) | 0.13.0 | critical | planned | BS-010, BS-012, BS-060 |
+| BS-063 | [MCP bounded frame and tile preview payloads](0.13.0.md) | 0.13.0 | medium | planned | BS-007, BS-061 |
 | BS-016 | [Worker profiles and recurring availability](0.14.0.md) | 0.14.0 | high | planned | BS-013 |
 | BS-017 | [Idle, application and resource policies](0.14.0.md) | 0.14.0 | high | planned | BS-003, BS-016 |
 | BS-018 | [Desktop tray controls](0.14.0.md) | 0.14.0 | medium | planned | BS-016, BS-017 |
@@ -31,6 +35,8 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-025 | [Individual worker authentication](0.16.0.md) | 0.16.0 | critical | planned | BS-008 |
 | BS-026 | [Granular API and MCP permissions](0.16.0.md) | 0.16.0 | critical | planned | BS-025 |
 | BS-027 | [Audit history and secure command protocol](0.16.0.md) | 0.16.0 | critical | planned | BS-025, BS-026 |
+| BS-064 | [MCP Streamable HTTP transport and scoped tool gating](0.16.0.md) | 0.16.0 | high | planned | BS-025, BS-026, BS-060 |
+| BS-065 | [MCP structured contract suite and workflow prompts](0.16.0.md) | 0.16.0 | medium | planned | BS-061, BS-062, BS-064 |
 | BS-028 | [Remote worker updates and rollback](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-023 |
 | BS-029 | [Centralized configuration and diagnostics](0.17.0.md) | 0.17.0 | high | planned | BS-027, BS-016 |
 | BS-030 | [Docker and TrueNAS deployment](0.17.0.md) | 0.17.0 | high | planned | BS-025 |
@@ -127,3 +133,9 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-057 | [#60](https://github.com/mreishman/BlendStead/issues/60) | Future / Backlog |
 | BS-058 | [#61](https://github.com/mreishman/BlendStead/issues/61) | Future / Backlog |
 | BS-059 | [#62](https://github.com/mreishman/BlendStead/issues/62) | Future / Backlog |
+| BS-060 | [#64](https://github.com/mreishman/BlendStead/issues/64) | 0.12.0 |
+| BS-061 | [#65](https://github.com/mreishman/BlendStead/issues/65) | 0.12.0 |
+| BS-062 | [#66](https://github.com/mreishman/BlendStead/issues/66) | 0.13.0 |
+| BS-063 | [#67](https://github.com/mreishman/BlendStead/issues/67) | 0.13.0 |
+| BS-064 | [#68](https://github.com/mreishman/BlendStead/issues/68) | 0.16.0 |
+| BS-065 | [#69](https://github.com/mreishman/BlendStead/issues/69) | 0.16.0 |
