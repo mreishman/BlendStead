@@ -482,3 +482,37 @@ def test_storage_page_and_keep_button(app, http, settings, clock):
     job_page = http.get(f"/jobs/{job_id}").text
     assert "Kept: cleanup leaves it alone" in job_page and "Stop keeping" in job_page
     assert "not encrypted" in http.get("/login").text
+
+
+@pytest.mark.parametrize("health", [
+    {"version": "0.9.0"}, {"capabilities": {"worker_os": False}},
+    {"capabilities": {"worker_os": 1}}, {"capabilities": None},
+])
+def test_addon_rejects_unsupported_os_submission(addon, monkeypatch, health):
+    farm = addon.farm.Farm("http://farm", TOKEN)
+    monkeypatch.setattr(farm, "health", lambda: health)
+
+    def no_submit(*args, **kwargs):
+        pytest.fail("Unsupported restricted job must not be submitted")
+
+    monkeypatch.setattr(farm, "request", no_submit)
+    with pytest.raises(addon.farm.FarmError, match="does not advertise"):
+        farm.submit({"project_id": "p", "worker_os": "linux"})
+
+
+def test_addon_os_confirmation_and_legacy_default(addon, monkeypatch):
+    farm = addon.farm.Farm("http://farm", TOKEN)
+    calls = []
+    monkeypatch.setattr(farm, "health", lambda: {"capabilities": {"worker_os": True}})
+
+    def request(method, path, payload, **kwargs):
+        calls.append(payload)
+        return {"id": "job", "settings": {"worker_os": "linux"}}
+
+    monkeypatch.setattr(farm, "request", request)
+    assert farm.submit({"project_id": "p", "worker_os": "linux"})["id"] == "job"
+    with pytest.raises(addon.farm.FarmError, match="job ID: job"):
+        farm.submit({"project_id": "p", "worker_os": "windows"})
+    assert len(calls) == 2
+    monkeypatch.setattr(farm, "health", lambda: pytest.fail("Any OS needs no capability check"))
+    assert farm.submit({"project_id": "p"})["id"] == "job"

@@ -114,8 +114,11 @@ def create_app(
     app.state.sweep_once = sweep_once
 
     @app.get("/api/health", tags=["general"])
-    def health() -> dict[str, str]:
-        return {"status": "ok", "version": __version__, "core_version": core_version}
+    def health() -> dict[str, str | dict[str, bool]]:
+        return {
+            "status": "ok", "version": __version__, "core_version": core_version,
+            "capabilities": {"worker_os": True},
+        }
 
     for module in (workers, uploads, projects, jobs, tasks, blender, events_api, webhooks_api, storage_api, web):
         app.include_router(module.router)

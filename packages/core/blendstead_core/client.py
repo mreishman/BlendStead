@@ -201,9 +201,27 @@ class FarmClient:
 
     # --- jobs ---
     def submit_job(self, job: JobCreate) -> JobInfo:
-        return JobInfo.model_validate(
-            self._request("POST", "/api/jobs", json=job.model_dump(exclude_none=True))
-        )
+        if job.worker_os != "any":
+            # Older coordinators ignore unknown submission fields. Require an explicit
+            # capability before sending a restriction, not just a version guess.
+            try:
+                health = self.health()
+            except (httpx.HTTPError, FarmAPIError, ValueError, AttributeError) as exc:
+                raise FarmAPIError(503, "Cannot verify coordinator OS restriction support; "
+                                   "no render job was submitted.") from exc
+            caps = health.get("capabilities") if isinstance(health, dict) else None
+            if not isinstance(caps, dict) or caps.get("worker_os") is not True:
+                raise FarmAPIError(409, "Coordinator does not advertise worker_os support. "
+                                   "Upgrade the coordinator or choose Any OS.")
+        response = self._request("POST", "/api/jobs", json=job.model_dump(exclude_none=True))
+        if job.worker_os != "any":
+            settings = response.get("settings") if isinstance(response, dict) else None
+            if not isinstance(settings, dict) or settings.get("worker_os") != job.worker_os:
+                job_id = response.get("id", "unknown") if isinstance(response, dict) else "unknown"
+                raise FarmAPIError(502, f"Coordinator did not confirm the requested worker OS "
+                                   f"(job ID: {job_id}). A job may already exist; inspect the farm "
+                                   "before retrying.")
+        return JobInfo.model_validate(response)
 
     def get_job(self, job_id: str) -> JobInfo:
         return JobInfo.model_validate(self._request("GET", f"/api/jobs/{job_id}"))

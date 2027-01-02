@@ -10,6 +10,8 @@ A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](
 
 Choose **Worker OS** on the dashboard or Blender add-on, pass `--worker-os windows|macos|linux` to `blendstead submit`, or set `worker_os` in an API or MCP submission. The default, `any`, allows every eligible worker. A restricted job keeps that choice for each frame, tile, retry, and follow-up task. Its job page explains when no worker on the requested OS is available.
 
+OS-restricted submissions from 0.10.0 CLI, MCP and Blender add-on clients require a coordinator that explicitly advertises `capabilities.worker_os` in `/api/health`. Upgrade older coordinators before selecting an OS; Any OS submissions remain compatible.
+
 ## Cycles device selection
 
 Set **Cycles device** in the dashboard or Blender add-on, pass `--cycles-device OPTIX,CUDA` to CLI submit, or use `cycles_device` in API and MCP submissions.

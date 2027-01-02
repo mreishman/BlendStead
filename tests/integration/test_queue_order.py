@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+import httpx
 import pytest
 from pydantic import ValidationError
 from sqlmodel import Session, delete
@@ -210,3 +211,68 @@ def test_refused_changes(client, http, submit, auth):
         client.update_job(b.id, JobUpdate(priority=HIGH))
     with pytest.raises(FarmAPIError, match="no longer in the queue"):
         client.update_job(a.id, JobUpdate(after=b.id))
+
+
+def test_health_advertises_os_restriction(http):
+    assert http.get("/api/health").json()["capabilities"]["worker_os"] is True
+
+
+@pytest.mark.parametrize("health", [
+    {"version": "0.9.0"}, {"capabilities": {"worker_os": False}},
+    {"capabilities": {"worker_os": "true"}}, {"capabilities": []}, None,
+])
+def test_restricted_submit_rejects_missing_capability(health):
+    requests = []
+
+    def handler(request):
+        requests.append((request.method, request.url.path))
+        return httpx.Response(200, json=health)
+
+    with httpx.Client(base_url="http://farm", transport=httpx.MockTransport(handler)) as http:
+        client = FarmClient("http://farm", TOKEN, http=http)
+        with pytest.raises(FarmAPIError, match="does not advertise"):
+            client.submit_job(JobCreate(project_id="project", worker_os="windows"))
+    assert requests == [("GET", "/api/health")]
+
+
+def test_restricted_submit_fails_closed_on_health_timeout():
+    def handler(request):
+        assert request.url.path == "/api/health"
+        raise httpx.ReadTimeout("timeout", request=request)
+
+    with httpx.Client(base_url="http://farm", transport=httpx.MockTransport(handler)) as http:
+        client = FarmClient("http://farm", TOKEN, http=http)
+        with pytest.raises(FarmAPIError, match="no render job was submitted"):
+            client.submit_job(JobCreate(project_id="project", worker_os="windows"))
+
+
+def test_restricted_submit_does_not_retry_unconfirmed_response():
+    requests = []
+
+    def handler(request):
+        requests.append((request.method, request.url.path))
+        if request.method == "GET":
+            return httpx.Response(200, json={"capabilities": {"worker_os": True}})
+        return httpx.Response(201, json={"id": "unexpected-job", "settings": {"worker_os": "any"}})
+
+    with httpx.Client(base_url="http://farm", transport=httpx.MockTransport(handler)) as http:
+        client = FarmClient("http://farm", TOKEN, http=http)
+        with pytest.raises(FarmAPIError, match="unexpected-job"):
+            client.submit_job(JobCreate(project_id="project", worker_os="windows"))
+    assert requests == [("GET", "/api/health"), ("POST", "/api/jobs")]
+
+
+def test_any_os_submission_does_not_require_capability(submit, client, monkeypatch):
+    original = submit("legacy-compatible")
+    response = original.model_dump(mode="json")
+    response["settings"].pop("worker_os")
+    requests = []
+
+    def request(method, path, **kwargs):
+        requests.append((method, path))
+        return response
+
+    monkeypatch.setattr(client, "_request", request)
+    result = client.submit_job(JobCreate(project_id=original.project_id))
+    assert result.settings.worker_os == "any"
+    assert requests == [("POST", "/api/jobs")]

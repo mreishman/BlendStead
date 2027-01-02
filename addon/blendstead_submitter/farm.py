@@ -156,7 +156,26 @@ class Farm:
         return self.request("GET", f"/api/projects/{project_id}")
 
     def submit(self, job: dict) -> dict:
-        return self.request("POST", "/api/jobs", job, timeout=120)
+        worker_os = job.get("worker_os", "any")
+        if worker_os != "any":
+            try:
+                health = self.health()
+            except (FarmError, ValueError, AttributeError) as exc:
+                raise FarmError("Cannot verify coordinator OS restriction support; "
+                                "no render job was submitted.") from exc
+            caps = health.get("capabilities") if isinstance(health, dict) else None
+            if not isinstance(caps, dict) or caps.get("worker_os") is not True:
+                raise FarmError("Coordinator does not advertise worker_os support. "
+                                "Upgrade the coordinator or choose Any OS.")
+        response = self.request("POST", "/api/jobs", job, timeout=120)
+        if worker_os != "any":
+            settings = response.get("settings") if isinstance(response, dict) else None
+            if not isinstance(settings, dict) or settings.get("worker_os") != worker_os:
+                job_id = response.get("id", "unknown") if isinstance(response, dict) else "unknown"
+                raise FarmError(f"Coordinator did not confirm the requested worker OS "
+                                f"(job ID: {job_id}). A job may already exist; inspect the farm "
+                                "before retrying.")
+        return response
 
     def job(self, job_id: str) -> dict:
         return self.request("GET", f"/api/jobs/{job_id}")
