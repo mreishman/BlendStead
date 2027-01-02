@@ -4,9 +4,21 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 
 | ID | Feature | Target | Priority | Status | Dependencies |
 |---|---|---|---|---|---|
+| BS-066 | [Preserve documentation and synchronize the 0.10.0 branch](0.10.0.md) | 0.10.0 | high | planned | — |
+| BS-067 | [Coordinator capability detection and safe mixed-version OS submission](0.10.0.md) | 0.10.0 | critical | planned | — |
+| BS-068 | [OS-specific wait reasons for render, merge and encoding tasks](0.10.0.md) | 0.10.0 | high | planned | — |
+| BS-069 | [Document render consistency limits of operating-system restrictions](0.10.0.md) | 0.10.0 | high | planned | — |
+| BS-070 | [OS restriction regression and submission interface coverage](0.10.0.md) | 0.10.0 | high | planned | BS-067, BS-068 |
+| BS-071 | [Verify upgrade from 0.9.0 to 0.10.0](0.10.0.md) | 0.10.0 | high | planned | BS-067 |
+| BS-072 | [Validate documented TrueNAS SCALE coordinator deployment](0.10.0.md) | 0.10.0 | medium | planned | BS-066 |
+| BS-073 | [Complete five-package PyPI publishing](0.10.0.md) | 0.10.0 | high | planned | — |
+| BS-074 | [Release qualification and automated readiness checks](0.10.0.md) | 0.10.0 | high | planned | BS-066, BS-070, BS-071, BS-072, BS-073, BS-075, BS-076 |
+| BS-075 | [Normalize line endings in the 0.10.0 changes](0.10.0.md) | 0.10.0 | low | planned | — |
+| BS-076 | [Finalize 0.10.0 release notes and pull request evidence](0.10.0.md) | 0.10.0 | medium | planned | BS-066, BS-069 |
 | BS-001 | [Worker BlendStead version](0.11.0.md) | 0.11.0 | high | planned | — |
 | BS-002 | [Worker benchmarks and history](0.11.0.md) | 0.11.0 | high | planned | — |
 | BS-003 | [Live worker telemetry](0.11.0.md) | 0.11.0 | high | planned | — |
+| BS-077 | [Worker OS filters and job queue OS indicators](0.11.0.md) | 0.11.0 | medium | planned | — |
 | BS-004 | [Frame provenance and durable statistics](0.12.0.md) | 0.12.0 | critical | planned | — |
 | BS-005 | [Farm Statistics and queue forecast](0.12.0.md) | 0.12.0 | critical | planned | BS-002, BS-004 |
 | BS-006 | [Dashboard responsiveness](0.12.0.md) | 0.12.0 | critical | planned | — |
@@ -16,6 +28,8 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-010 | [Submission preflight](0.12.0.md) | 0.12.0 | high | planned | BS-005, BS-008, BS-009 |
 | BS-060 | [MCP LAN discovery and connection resilience](0.12.0.md) | 0.12.0 | high | planned | BS-001 |
 | BS-061 | [MCP live resources and bounded log access](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-060 |
+| BS-078 | [Eligible worker preview during job submission](0.12.0.md) | 0.12.0 | high | planned | BS-010, BS-067, BS-068 |
+| BS-079 | [Platform-specific project inspection feasibility](0.12.0.md) | 0.12.0 | medium | planned | — |
 | BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
 | BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
 | BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
@@ -23,6 +37,7 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-015 | [Failure diagnostics and bounded retry](0.13.0.md) | 0.13.0 | critical | planned | BS-007, BS-008, BS-013 |
 | BS-062 | [MCP idempotent mutations and dry-run submissions](0.13.0.md) | 0.13.0 | critical | planned | BS-010, BS-012, BS-060 |
 | BS-063 | [MCP bounded frame and tile preview payloads](0.13.0.md) | 0.13.0 | medium | planned | BS-007, BS-061 |
+| BS-080 | [Detailed worker eligibility diagnostics](0.13.0.md) | 0.13.0 | medium | planned | BS-068, BS-078, BS-013 |
 | BS-016 | [Worker profiles and recurring availability](0.14.0.md) | 0.14.0 | high | planned | BS-013 |
 | BS-017 | [Idle, application and resource policies](0.14.0.md) | 0.14.0 | high | planned | BS-003, BS-016 |
 | BS-018 | [Desktop tray controls](0.14.0.md) | 0.14.0 | medium | planned | BS-016, BS-017 |
@@ -139,3 +154,18 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-063 | [#67](https://github.com/mreishman/BlendStead/issues/67) | 0.13.0 |
 | BS-064 | [#68](https://github.com/mreishman/BlendStead/issues/68) | 0.16.0 |
 | BS-065 | [#69](https://github.com/mreishman/BlendStead/issues/69) | 0.16.0 |
+| BS-066 | [#70](https://github.com/mreishman/BlendStead/issues/70) | 0.10.0 |
+| BS-067 | [#71](https://github.com/mreishman/BlendStead/issues/71) | 0.10.0 |
+| BS-068 | [#72](https://github.com/mreishman/BlendStead/issues/72) | 0.10.0 |
+| BS-069 | [#73](https://github.com/mreishman/BlendStead/issues/73) | 0.10.0 |
+| BS-070 | [#74](https://github.com/mreishman/BlendStead/issues/74) | 0.10.0 |
+| BS-071 | [#75](https://github.com/mreishman/BlendStead/issues/75) | 0.10.0 |
+| BS-072 | [#76](https://github.com/mreishman/BlendStead/issues/76) | 0.10.0 |
+| BS-073 | [#77](https://github.com/mreishman/BlendStead/issues/77) | 0.10.0 |
+| BS-074 | [#80](https://github.com/mreishman/BlendStead/issues/80) | 0.10.0 |
+| BS-075 | [#78](https://github.com/mreishman/BlendStead/issues/78) | 0.10.0 |
+| BS-076 | [#79](https://github.com/mreishman/BlendStead/issues/79) | 0.10.0 |
+| BS-077 | [#81](https://github.com/mreishman/BlendStead/issues/81) | 0.11.0 |
+| BS-078 | [#82](https://github.com/mreishman/BlendStead/issues/82) | 0.12.0 |
+| BS-079 | [#83](https://github.com/mreishman/BlendStead/issues/83) | 0.12.0 |
+| BS-080 | [#84](https://github.com/mreishman/BlendStead/issues/84) | 0.13.0 |

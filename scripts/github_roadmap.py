@@ -33,7 +33,7 @@ def milestones():
     return {m["title"]: m for m in pages(BASE + "/milestones?state=all&per_page=100")}
 
 
-def setup(data):
+def setup(data, version=None):
     labels = json.loads((ROOT / "roadmap/github-labels.json").read_text(encoding="utf-8"))
     for name, style in labels.items():
         gh("label", "create", name, "--repo", REPO, "--force",
@@ -41,18 +41,23 @@ def setup(data):
     existing = milestones()
     wanted = {r["version"]: r["title"] for r in data["releases"] if r["status"] != "deferred"}
     wanted["Future / Backlog"] = "Deferred features; no local release dependency."
+    if version is not None:
+        if version not in wanted:
+            raise ValueError(f"Unknown milestone: {version}")
+        wanted = {version: wanted[version]}
+    scoped = [f for f in data["features"] if target(f) in wanted]
     for title, description in wanted.items():
         if title not in existing:
             existing[title] = api(BASE + "/milestones", "-X", "POST",
                                   "-f", f"title={title}", "-f", f"description={description}")
-    for f in data["features"]:
+    for f in scoped:
         issue = api(f'{BASE}/issues/{f["github_issue"]}')
         if f'<!-- blendstead-roadmap: {f["id"]} -->' not in (issue.get("body") or ""):
             raise ValueError(f'Mismatched issue for {f["id"]}')
         desired = existing[target(f)]["number"]
         if (issue.get("milestone") or {}).get("number") != desired:
             api(f'{BASE}/issues/{f["github_issue"]}', "-X", "PATCH", "-F", f"milestone={desired}")
-    print(f'Configured {len(wanted)} milestones for {len(data["features"])} issues.')
+    print(f"Configured {len(wanted)} milestones for {len(scoped)} issues.")
 
 
 def snapshot(data):
@@ -76,7 +81,7 @@ def main():
     args = p.parse_args()
     data = load()
     if args.command == "setup":
-        setup(data)
+        setup(data, args.version)
         return
     records = snapshot(data)
     if args.command == "snapshot":

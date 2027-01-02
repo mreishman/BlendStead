@@ -102,7 +102,11 @@ def test_github_issue_references():
     for f in features:
         n = f["github_issue"]
         assert f["github_issue_url"] == f"https://github.com/mreishman/BlendStead/issues/{n}"
-        assert f["issue_type"] in {"feature", "research"}
+        assert f["issue_type"] in {
+            "feature", "research", "bug", "task", "epic", "documentation",
+            "technical-debt", "security", "testing", "enhancement",
+        }
+        assert f'type: {f["issue_type"]}' in f["github_labels"]
         assert f'priority: {f["priority"]}' in f["github_labels"]
         expected = "Future / Backlog" if f["status"] == "deferred" else f["target_version"]
         assert f["github_milestone_target"] == expected

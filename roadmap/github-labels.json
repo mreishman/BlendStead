@@ -114,5 +114,9 @@
   "breaking-change": {
     "color": "b60205",
     "description": "breaking-change"
+  },
+  "type: enhancement": {
+    "color": "5319e7",
+    "description": "Improvement to existing functionality"
   }
 }
