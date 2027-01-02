@@ -24,6 +24,7 @@ CyclesDevice = Annotated[str, AfterValidator(normalize_device)]
 WORKER_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 
 OSName = Literal["windows", "linux", "macos"]
+JobOS = Literal["any", "windows", "linux", "macos"]
 ArchName = Literal["x64", "arm64"]
 
 
@@ -312,6 +313,7 @@ class JobCreate(BaseModel):
     copy_frames: bool | None = None
     copy_subfolder: str | None = Field(default=None, max_length=200)
     cycles_device: CyclesDevice = "AUTO"
+    worker_os: JobOS = "any"
     engine: Engine | None = None  # default: the scene's engine
     samples: int | None = Field(default=None, ge=1)
     resolution_pct: int | None = Field(default=None, ge=1, le=1000)
@@ -381,6 +383,7 @@ class RenderSettings(BaseModel):
         return next((b for b in policy.split(",") if b in backends), None)
 
     cycles_device: CyclesDevice = "AUTO"
+    worker_os: JobOS = "any"
     engine: Engine | None = None
     output_format: OutputFormat = "PNG"
     image: ImageOptions | None = None

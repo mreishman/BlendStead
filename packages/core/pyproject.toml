@@ -1,7 +1,8 @@
 [project]
 name = "blendstead-core"
-version = "0.9.0"
+version = "0.10.0"
 description = "Shared models, REST client and .blend header parser for BlendStead"
+readme = { text = "# BlendStead Core\n\nShared Python models and client utilities for [BlendStead](https://github.com/mreishman/BlendStead), a local Blender render farm.\n\nThis package provides API schemas, a REST client, Blender file header parsing, frame list utilities, safe ZIP extraction, and resumable downloads. It is used by the coordinator, workers, command-line client, and MCP server.\n\nInstall with `pip install blendstead-core`. For setup and examples, see the [BlendStead documentation](https://github.com/mreishman/BlendStead#readme).", content-type = "text/markdown" }
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.7",

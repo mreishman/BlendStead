@@ -4,7 +4,15 @@
 
 A local Blender render farm for a mixed-OS LAN. The design is in [BLUEPRINT.md](BLUEPRINT.md). Planned releases and feature tracking are in [ROADMAP.md](ROADMAP.md) and [roadmap.json](roadmap.json).
 
-**Status: Job priority, queue ordering and Cycles device selection.** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
+**Status: Per-job worker OS, job priority, queue ordering and Cycles device selection.** Upload a `.blend` or `.zip` in the web dashboard, check the scene, and render an animation in chunks or a single Cycles still split into tiles across workers. Workers find the coordinator on the LAN, download the right Blender version (from the coordinator's copy when it has one), test which engines work on their hardware, and render. Frames show up in the dashboard as they finish, and you can pause, resume, cancel, retry or download from there. AI agents such as Claude Code can drive the farm through an MCP server, a `blendstead` command-line client does the same from a terminal, and the farm can notify you through your browser or a webhook (ntfy, Discord, Slack). A Blender add-on submits the open scene in one click, workers and the coordinator can run as services that start at boot, and old results are removed by age or size.
+
+## Worker operating system
+
+Choose **Worker OS** on the dashboard or Blender add-on, pass `--worker-os windows|macos|linux` to `blendstead submit`, or set `worker_os` in an API or MCP submission. The default, `any`, allows every eligible worker. A restricted job keeps that choice for each frame, tile, retry, and follow-up task. Its job page explains when no worker on the requested OS is available.
+
+OS-restricted submissions from 0.10.0 CLI, MCP and Blender add-on clients require a coordinator that explicitly advertises `capabilities.worker_os` in `/api/health`. Upgrade older coordinators before selecting an OS; Any OS submissions remain compatible.
+
+Matching worker OS alone does not guarantee identical renders: Blender versions, drivers, hardware, GPU backends and scene/render settings can still differ. For animations and tiled stills, use matching Blender versions and settings and a single Cycles backend (or CPU) where possible. Check representative frames or tiles before committing to a large render; identical output is not guaranteed.
 
 ## Cycles device selection
 
@@ -221,7 +229,7 @@ Build the extension once (any Blender 4.2 or later):
 blender --command extension build --source-dir addon/blendstead_submitter --output-dir dist
 ```
 
-In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.9.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
+In Blender: **Edit > Preferences > Get Extensions**, then the menu at the top right, **Install from Disk...**, and pick `dist/blendstead_submitter-0.10.0.zip`. In the add-on's preferences press **Find** to look for the coordinator on the LAN (or type its address) and paste the farm token.
 
 The panel is in **Render Properties > BlendStead**; **File > Submit to BlendStead** does the same.
 - **Package:**

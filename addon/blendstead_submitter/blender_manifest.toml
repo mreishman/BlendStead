@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blendstead_submitter"
-version = "0.9.0"
+version = "0.10.0"
 name = "BlendStead Submitter"
 tagline = "Render on your own BlendStead render farm from inside Blender"
 maintainer = "BlendStead"

@@ -1,0 +1,4 @@
+# Consistent text line endings across render-farm development platforms.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

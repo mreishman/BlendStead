@@ -1,10 +1,11 @@
 [project]
 name = "blendstead-coordinator"
-version = "0.9.0"
+version = "0.10.0"
 description = "BlendStead coordinator: API, scheduler and dashboard"
+readme = { text = "# BlendStead Coordinator\n\nThe API, scheduler, and web dashboard for [BlendStead](https://github.com/mreishman/BlendStead), a local Blender render farm.\n\nRun `blendstead-coordinator` to accept Blender projects, schedule frame and tile tasks across workers, monitor progress, and download results. Workers discover the coordinator on the local network or connect to its address directly.\n\nInstall with `pip install blendstead-coordinator`. See the [setup guide](https://github.com/mreishman/BlendStead#setup) for coordinator and worker configuration.", content-type = "text/markdown" }
 requires-python = ">=3.12"
 dependencies = [
-    "blendstead-core==0.9.0",
+    "blendstead-core==0.10.0",
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "sqlmodel>=0.0.22",

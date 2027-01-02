@@ -105,13 +105,16 @@ def test_all_scenes_needs_cameras_and_one_scene_keeps_flat_names(client, agent, 
     assert client.get_job(job.id).scenes[0].frames_done == 2
 
 
-def test_adaptive_rechunk_keeps_scenes_apart(client, agent, project, clock, monkeypatch):
-    job = client.submit_job(JobCreate(project_id=project.id, scenes=["Day", "Night"]))
+@pytest.mark.parametrize("worker_os", ["any", "windows"])
+def test_adaptive_rechunk_keeps_scenes_apart(client, agent, project, clock, monkeypatch, worker_os):
+    job = client.submit_job(JobCreate(project_id=project.id, scenes=["Day", "Night"], worker_os=worker_os))
     assert job.adaptive_chunks
     task = client.claim(agent.worker_id, wait_s=0)
     clock.advance(1)  # frames look fast: chunks grow, but never mix scenes
     agent.run_task(task)
-    run_all(client, agent)
+    while (task := client.claim(agent.worker_id, wait_s=0)) is not None:
+        assert task.settings.worker_os == worker_os
+        agent.run_task(task)
     job = client.get_job(job.id)
     assert job.status.value == "done" and [s.frames_done for s in job.scenes] == [4, 3]
     for t in client.list_tasks(job.id):

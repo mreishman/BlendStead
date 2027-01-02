@@ -39,11 +39,12 @@
 <dl class="facts">
   <div><dt>File</dt><dd>{{ job.project_filename }}</dd></div>
   {% if job.mode == "tiled" %}
-  <div><dt>Frame</dt><dd>{{ job.frame_start }}, {{ job.tile_rows }} × {{ job.tile_cols }} tiles</dd></div>
+  <div><dt>Frame</dt><dd>{{ job.frame_start }}, {{ job.tile_rows }} x {{ job.tile_cols }} tiles</dd></div>
   {% else %}
-  <div><dt>Frames</dt><dd>{% if job.scenes | length > 1 %}{{ job.frames_total }} in {{ job.scenes | length }} scenes{% else %}{{ job.frame_start }}–{{ job.frame_end }}{% endif %}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
+  <div><dt>Frames</dt><dd>{% if job.scenes | length > 1 %}{{ job.frames_total }} in {{ job.scenes | length }} scenes{% else %}{{ job.frame_start }}-{{ job.frame_end }}{% endif %}{% if job.frame_step > 1 %}, every {{ job.frame_step }}{% endif %}</dd></div>
   {% endif %}
   <div><dt>Cycles device</dt><dd>{{ job.settings.cycles_device }}</dd></div>
+  <div><dt>Worker OS</dt><dd>{{ {"any": "Any OS", "windows": "Windows", "macos": "macOS", "linux": "Linux"}[job.settings.worker_os] }}</dd></div>
   <div><dt>Engine</dt><dd>{% if job.scenes | length > 1 %}{{ job.scenes | map(attribute="engine") | map("default", "Scene setting", true) | unique | join(", ") }}{% else %}{{ job.engine or "Scene setting" }}{% endif %}{% if job.settings.samples %}, {{ job.settings.samples }} samples{% endif %}</dd></div>
   <div><dt>Blender</dt><dd>{{ job.blender_version }}</dd></div>
   {% if job.scenes %}<div><dt>{{ "Scenes" if job.scenes | length > 1 else "Scene" }}</dt><dd>{{ job.scenes | map(attribute="name") | join(", ") }}</dd></div>{% endif %}
@@ -84,7 +85,7 @@
 {% endif %}
 {% else %}
 {% for scene, cells in scene_groups %}
-<h2 class="section-title">{% if scene %}{{ scene.name }} <span class="muted">frames {{ scene.frame_start }}–{{ scene.frame_end }}, {{ scene.frames_done }} of {{ scene.frames_total }} done</span>{% else %}Frames{% endif %}</h2>
+<h2 class="section-title">{% if scene %}{{ scene.name }} <span class="muted">frames {{ scene.frame_start }}-{{ scene.frame_end }}, {{ scene.frames_done }} of {{ scene.frames_total }} done</span>{% else %}Frames{% endif %}</h2>
 <ol class="frame-strip" style="--aspect: {{ aspect }}">
   {% for cell in cells %}
   <li class="frame f-{{ cell.state }}">
@@ -114,7 +115,7 @@
   <tbody>
   {% for t in tasks %}
     <tr class="state-{{ t.status.value }}">
-      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif t.kind.value == "encode" %}Make video{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}–{{ t.frames[-1] }}{% endif %}{% endif %}{% if t.scene and job.scenes | length > 1 %} <span class="muted">{{ t.scene }}</span>{% endif %}</td>
+      <td class="num">{% if t.kind.value == "merge" %}Stitch tiles{% elif t.kind.value == "encode" %}Make video{% elif job.mode == "tiled" %}Tile {{ t.index + 1 }}{% else %}{{ t.frames[0] }}{% if t.frames | length > 1 %}-{{ t.frames[-1] }}{% endif %}{% endif %}{% if t.scene and job.scenes | length > 1 %} <span class="muted">{{ t.scene }}</span>{% endif %}</td>
       <td>
         <span class="dot f-{{ t.status.value }}" aria-hidden="true"></span>
         {%- if t.status.value == "running" %} Rendering{% if t.progress %} {{ (t.progress * 100) | round | int }}%{% endif %}
@@ -127,7 +128,7 @@
       <td>{{ worker_names.get(t.worker_id, "") if t.worker_id else "" }}</td>
       <td class="num">{{ t.attempts }} / {{ t.max_attempts }}</td>
       <td class="num">{{ duration(t.started_at, t.finished_at) if t.started_at else "" }}</td>
-      <td>{% if t.attempts %}<button type="button" class="link" data-log="/api/tasks/{{ t.id }}/log" data-log-title="Frames {{ t.frames[0] }}–{{ t.frames[-1] }}">Log</button>{% endif %}</td>
+      <td>{% if t.attempts %}<button type="button" class="link" data-log="/api/tasks/{{ t.id }}/log" data-log-title="Frames {{ t.frames[0] }}-{{ t.frames[-1] }}">Log</button>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

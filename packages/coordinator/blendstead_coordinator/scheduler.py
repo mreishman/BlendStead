@@ -91,12 +91,14 @@ def start_inspection(session: Session, project: Project, manifest: BlenderManife
 
 
 def _can_run(task: Task, caps: WorkerCapabilities, manifest: BlenderManifest) -> bool:
+    settings = RenderSettings.model_validate_json(task.settings_json)
+    if settings.worker_os != "any" and settings.worker_os != caps.os:
+        return False
     # Until a worker has been probed it may try any engine; a worker that cannot
     # render it fails fast and the probe result keeps such tasks away afterwards.
     if task.engine and caps.probed and task.engine not in caps.engines:
         return False
     if task.kind == TaskKind.RENDER.value and task.engine in (None, "CYCLES"):
-        settings = RenderSettings.model_validate_json(task.settings_json)
         if settings.resolve_cycles_device(caps.backends if caps.probed else []) is None:
             return False
     if task.blender_version in caps.blender_versions:
@@ -112,6 +114,12 @@ def blocked_jobs(session: Session, worker_id: str) -> set[str]:
         )
     ).all()
     return set(rows)
+
+
+def dependencies_ready(task: Task, unfinished_render_jobs: set[str | None]) -> bool:
+    """Merge and encode may start only after all render tasks in their job finish."""
+    return not (task.kind in (TaskKind.MERGE.value, TaskKind.ENCODE.value)
+                and task.job_id in unfinished_render_jobs)
 
 
 def claim_next(
@@ -138,7 +146,7 @@ def claim_next(
             )
         ).all()
         if (job is None or (job.status in ACTIVE_JOB and job.id not in blocked))
-        and not (task.kind in (TaskKind.MERGE.value, TaskKind.ENCODE.value) and task.job_id in unfinished)
+        and dependencies_ready(task, unfinished)
     ]
     projects = {p.id: p.sha256 for p in session.exec(select(Project))}
 

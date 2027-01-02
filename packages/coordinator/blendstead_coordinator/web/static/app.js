@@ -126,7 +126,7 @@ async function showLog(url, title) {
   const dialog = document.getElementById("log-dialog");
   const body = document.getElementById("log-body");
   document.getElementById("log-title").textContent = title ? `Log for frames ${title.replace(/^Frames /, "")}` : "Task log";
-  body.textContent = "Loading…";
+  body.textContent = "Loading.";
   dialog.showModal();
   try {
     const resp = await fetch(url);
@@ -281,7 +281,7 @@ function setupUpload() {
         bar.value = done;
         pct.textContent = `${Math.round(done * 100)}%`;
       }
-      pct.textContent = "Checking file…";
+      pct.textContent = "Checking file.";
       await finish(null);
     } catch (err) {
       showError(`Upload failed: ${err.message}`);
@@ -319,7 +319,7 @@ document.addEventListener("submit", async (e) => {
   const data = new FormData(form);
   const job = { project_id: form.dataset.project, allow_scripts: data.get("allow_scripts") === "on" };
   const tiled = data.get("mode") === "tiled";
-  for (const key of ["name", "cycles_device", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
+  for (const key of ["name", "worker_os", "cycles_device", "engine", "output_format"]) if (data.get(key)) job[key] = data.get(key);
   const scenes = data.getAll("scenes");
   if (form.querySelector("#scene-choice")) job.scenes = scenes;
   const ownRanges = !tiled && scenes.length > 1 && data.get("same_range") !== "on";

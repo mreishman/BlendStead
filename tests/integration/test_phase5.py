@@ -70,12 +70,12 @@ def make_agent(http, tmp_path, fake_blender_cmd):
         def installed(self, version):
             return fake_blender_cmd
 
-    def make(name="box-1"):
+    def make(name="box-1", **caps):
         config = WorkerConfig(coordinator_url="http://testserver", token=TOKEN, name=name,
                               state_dir=tmp_path / name, blender_dir=tmp_path / name / "blender")
         agent = WorkerAgent(
             config, FarmClient("http://testserver", TOKEN, http=http),
-            capabilities=lambda: WorkerCapabilities.model_validate(capabilities()),
+            capabilities=lambda: WorkerCapabilities.model_validate(capabilities(**caps)),
             blender=StubBlender(), claim_wait_s=0,
             prober=lambda cmd, v: (ProbeResult(blender_version=v, engines=["CYCLES", "EEVEE", "WORKBENCH"]), True),
         )
@@ -190,16 +190,22 @@ def test_worker_offline_and_back(app, client, make_agent, clock):
 
 
 # --------------------------------------------------------------------------- video
-def test_video_after_all_frames(client, make_agent, tmp_path, monkeypatch):
+@pytest.mark.parametrize("worker_os", ["any", "windows"])
+def test_video_after_all_frames(client, make_agent, tmp_path, monkeypatch, worker_os):
     project = ready_project(client, make_agent, tmp_path, monkeypatch, frames="1-5")
-    job = client.submit_job(JobCreate(project_id=project.id, chunk_size=2, make_video=True))
+    job = client.submit_job(JobCreate(project_id=project.id, chunk_size=2, make_video=True, worker_os=worker_os))
     kinds = [t.kind.value for t in client.list_tasks(job.id)]
     assert kinds.count("encode") == 1 and kinds.count("render") == 3
     agent = make_agent()
     first = client.claim(agent.worker_id, wait_s=0)
     assert first.task.kind.value == "render"
     agent.run_task(first)
-    run_all(client, agent)
+    wrong = make_agent("wrong-os", os="linux") if worker_os != "any" else None
+    while (task := client.claim(agent.worker_id, wait_s=0)) is not None:
+        if wrong:
+            assert client.claim(wrong.worker_id, wait_s=0) is None
+        assert task.settings.worker_os == worker_os
+        agent.run_task(task)
     job = client.get_job(job.id)
     assert job.status is JobStatus.DONE and job.video_output_id
     video = tmp_path / "v.mp4"
@@ -244,7 +250,7 @@ def test_cli_submit_wait_download(cli_run, http, make_agent, tmp_path, monkeypat
     worker.start()
     try:
         out = tmp_path / "frames.zip"
-        result = cli_run("submit", str(blend), "--chunk", "2", "--download", str(out))
+        result = cli_run("submit", str(blend), "--chunk", "2", "--worker-os", "windows", "--download", str(out))
         assert result.exit_code == 0, result.output
         assert "Started" in result.output and f"Saved {out}" in result.output
         with zipfile.ZipFile(out) as zf:
@@ -255,6 +261,7 @@ def test_cli_submit_wait_download(cli_run, http, make_agent, tmp_path, monkeypat
     jobs = cli_run("jobs")
     assert "done" in jobs.output and "3/3 frames" in jobs.output
     job_prefix = jobs.output.split()[0]
+    assert FarmClient("http://testserver", TOKEN, http=http).list_jobs()[0].settings.worker_os == "windows"
     status = cli_run("status", job_prefix)
     assert status.exit_code == 0 and "frames 1-2" in status.output
     assert "cli-worker" in cli_run("workers").output
@@ -299,8 +306,9 @@ def test_mcp_agent_renders_previews_and_downloads(client, background_worker, tmp
 
     async def session():
         async with Client(server) as mcp:
-            started = tool_json(await mcp.call_tool("render_file", {"path": str(blend), "tiles": "2x2"}))
+            started = tool_json(await mcp.call_tool("render_file", {"path": str(blend), "tiles": "2x2", "worker_os": "windows"}))
             job_id = started["job"]["job_id"]
+            assert started["job"]["worker_os"] == "windows"
             assert started["project"]["status"] == "ready" and started["job"]["mode"] == "tiled still"
             waited = tool_json(await mcp.call_tool("wait_for_job", {"job_id": job_id[:8], "timeout_s": 60}))
             assert waited["finished"] and waited["status"] == "done" and waited["stitched"]
@@ -366,3 +374,24 @@ def test_mcp_zips_project_folders(client, background_worker, tmp_path):
     project = asyncio.run(session())
     assert project["status"] == "ready" and project["file"] == "proj.zip"
 
+
+
+def test_mcp_submit_job_os_contract(client, make_agent, tmp_path, monkeypatch):
+    from mcp import Client
+
+    project = ready_project(client, make_agent, tmp_path, monkeypatch)
+
+    async def session():
+        async with Client(create_server(lambda: client)) as mcp:
+            result = tool_json(await mcp.call_tool("submit_job", {
+                "project_id": project.id, "worker_os": "linux"}))
+            assert result["worker_os"] == "linux"
+            assert client.get_job(result["job_id"]).settings.worker_os == "linux"
+            monkeypatch.setattr(client, "health", lambda: {"version": "0.9.0"})
+            refused = await mcp.call_tool("submit_job", {
+                "project_id": project.id, "worker_os": "windows"})
+            assert refused.is_error
+            assert "does not advertise worker_os support" in str(refused.content)
+
+    asyncio.run(session())
+    assert len(client.list_jobs()) == 1

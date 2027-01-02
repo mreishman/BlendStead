@@ -1,10 +1,11 @@
 [project]
 name = "blendstead-cli"
-version = "0.9.0"
+version = "0.10.0"
 description = "Command-line client for a BlendStead render farm"
+readme = { text = "# BlendStead CLI\n\nCommand-line client for [BlendStead](https://github.com/mreishman/BlendStead), a local Blender render farm. Use `blendstead` to submit projects, inspect jobs, and retrieve results from a coordinator.\n\nInstall with `pip install blendstead-cli`. See the [documentation](https://github.com/mreishman/BlendStead#readme) for setup.", content-type = "text/markdown" }
 requires-python = ">=3.12"
 dependencies = [
-    "blendstead-core==0.9.0",
+    "blendstead-core==0.10.0",
     "typer>=0.12",
 ]
 

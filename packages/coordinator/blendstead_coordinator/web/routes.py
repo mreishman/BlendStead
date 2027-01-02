@@ -24,7 +24,7 @@ from ..db import get_session
 from ..models import Job, Output, Project, Task, Worker
 from ..api.webhooks import info as webhook_info
 from ..models import Webhook
-from ..scheduler import IN_QUEUE, _can_run, blocked_jobs, queue_order
+from ..scheduler import IN_QUEUE, _can_run, blocked_jobs, dependencies_ready, queue_order
 from ..views import job_info, output_info, project_info, task_info
 
 router = APIRouter(include_in_schema=False)
@@ -196,22 +196,42 @@ def _job_ctx(session: Session, request: Request, job_id: str) -> dict:
         aspect = f"{insp.resolution_x} / {insp.resolution_y}"
     wait_reason = None
     if info.status.value in ("queued", "running"):
-        pending = session.exec(select(Task).where(
-            Task.job_id == job_id, Task.status == TaskStatus.QUEUED.value,
-            Task.kind == TaskKind.RENDER.value,
-        ).order_by(Task.index)).first()
-        if pending:
-            workers = [w for w in _workers(session, request)
-                       if w.status.value in ("online", "busy") and not w.draining]
+        # Consider every runnable queued task, including post-processing. A
+        # pending merge/encode is not a worker mismatch while renders remain.
+        raw_tasks = session.exec(select(Task).where(Task.job_id == job_id).order_by(Task.index)).all()
+        unfinished = {job_id} if any(
+            t.kind == TaskKind.RENDER.value and t.status != TaskStatus.DONE.value for t in raw_tasks
+        ) else set()
+        queued = [t for t in raw_tasks if t.status == TaskStatus.QUEUED.value]
+        pending = [t for t in queued if dependencies_ready(t, unfinished)]
+        if queued and not pending:
+            wait_reason = "Stitching or video encoding is waiting for all render tasks to finish."
+        elif pending:
+            all_workers = _workers(session, request)
+            workers = [w for w in all_workers
+                       if w.status.value in ("online", "busy") and w.enabled and not w.draining]
             eligible = [w for w in workers if job_id not in blocked_jobs(session, w.id)]
+            manifest = request.app.state.manifest
             if not workers:
-                wait_reason = "No workers online and accepting work."
+                counts = {state: sum(w.status.value == state for w in all_workers)
+                          for state in ("offline", "disabled", "draining")}
+                detail = ", ".join(f"{count} {state}" for state, count in counts.items() if count)
+                wait_reason = "No workers online and accepting work." + (f" ({detail})" if detail else "")
             elif not eligible:
                 wait_reason = "All available workers are blocked after repeated failures on this job."
-            elif not any(_can_run(pending, w.capabilities, request.app.state.manifest) for w in eligible):
-                wait_reason = (f"No available worker matches Blender {pending.blender_version}, "
-                               f"{pending.engine or 'scene engine'} and the requested device. "
-                               "GPU requests require a successful worker probe.")
+            elif info.settings.worker_os != "any" and not any(
+                w.capabilities.os == info.settings.worker_os for w in eligible
+            ):
+                label = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}[info.settings.worker_os]
+                wait_reason = f"This job needs a {label} worker; none is available."
+            elif not any(_can_run(task, w.capabilities, manifest) for task in pending for w in eligible):
+                first = pending[0]
+                wait_reason = (f"No available worker matches Blender {first.blender_version}, "
+                               f"{first.engine or 'scene engine'} and the requested device. "
+                               "GPU render requests require a successful worker probe.")
+            if wait_reason and all(t.kind != TaskKind.RENDER.value for t in pending):
+                stage = "Stitching" if pending[0].kind == TaskKind.MERGE.value else "Video encoding"
+                wait_reason = f"{stage}: {wait_reason}"
     names = {w.id: w.name for w in session.exec(select(Worker))}
     tile_rows, final = [], None
     if info.mode == "tiled":
