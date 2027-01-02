@@ -30,6 +30,7 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-061 | [MCP live resources and bounded log access](0.12.0.md) | 0.12.0 | high | planned | BS-006, BS-060 |
 | BS-078 | [Eligible worker preview during job submission](0.12.0.md) | 0.12.0 | high | planned | BS-010, BS-067, BS-068 |
 | BS-079 | [Platform-specific project inspection feasibility](0.12.0.md) | 0.12.0 | medium | planned | — |
+| BS-081 | [Multiple-file drag-and-drop uploads](0.12.0.md) | 0.12.0 | high | planned | BS-006 |
 | BS-011 | [Non-contiguous frames and scene selection](0.13.0.md) | 0.13.0 | critical | planned | BS-007 |
 | BS-012 | [Editable jobs and configuration cloning foundation](0.13.0.md) | 0.13.0 | high | planned | BS-011, BS-004 |
 | BS-013 | [Worker groups and assignment](0.13.0.md) | 0.13.0 | high | planned | BS-008 |
@@ -169,3 +170,4 @@ Stable IDs are independent of release numbers. Source: [roadmap.json](../roadmap
 | BS-078 | [#82](https://github.com/mreishman/BlendStead/issues/82) | 0.12.0 |
 | BS-079 | [#83](https://github.com/mreishman/BlendStead/issues/83) | 0.12.0 |
 | BS-080 | [#84](https://github.com/mreishman/BlendStead/issues/84) | 0.13.0 |
+| BS-081 | [#85](https://github.com/mreishman/BlendStead/issues/85) | 0.12.0 |
