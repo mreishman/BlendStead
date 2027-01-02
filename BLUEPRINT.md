@@ -533,6 +533,8 @@ blendstead/
 
 ## 14. Build roadmap
 
+> **Roadmap tracking:** [ROADMAP.md](ROADMAP.md) and [roadmap.json](roadmap.json) are the authoritative release plan for 0.10 onward. The original phases below are retained as design context; later feature specifications and target versions live in [roadmap/](roadmap/FEATURE_INDEX.md).
+
 | Phase | Scope | Done when |
 |---|---|---|
 | **1. Skeleton** | Monorepo, core schemas, `.blend` header parser (both formats + compression), coordinator with SQLite, token auth, `/workers/register` + heartbeat, a basic worker that registers | Worker shows up as online in `/api/workers` |
@@ -548,7 +550,7 @@ blendstead/
 | **11. Workers page performance and statistics** | Show the installed BlendStead worker version alongside sortable relative speed and throughput columns, with expandable per-worker history, resource use and reliability stats. | Each worker displays its own reported BlendStead version, separately from cached Blender versions; older workers that do not report a version show Unknown. On a shared benchmark, a worker that renders in 30 seconds shows 2× the speed of a 60-second reference worker. Missing or incompatible benchmark results remain unranked. |
 | **12. Farm queue forecast and render statistics** | Add a queue completion timeline to Jobs and a farm-wide Statistics page with frame totals, render time and throughput. | With multiple jobs and workers, the timeline shows when the last runnable job is expected to finish and identifies blocked work. Statistics count completed frames once and show elapsed time separately from total worker render time. |
 
-### Phase 11 - Workers page details
+### Phase 11 — Workers page details
 
 - **BlendStead worker version** — Add a clearly labeled BlendStead Version column or field for every worker, distinct from the cached Blender rendering versions. Report the running worker package/build version at registration, refresh it on re-registration after an upgrade or restart, persist it on the coordinator and expose it in `GET /api/workers`. Show the last reported version for offline workers and Unknown for legacy workers that omit it; mixed-version workers must remain able to register and render under the existing compatibility rules. Test version reporting, upgrade refresh, offline display and legacy registration.
 - **Relative speed** — Run an on-demand benchmark with the same scene, settings, engine and Blender version on selected workers. Divide the farm median render time by each worker's median time, or select a reference worker. Show the baseline, actual device and backend, run count and last run date. Keep benchmark results separate from live job statistics.

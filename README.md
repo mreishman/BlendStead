@@ -298,6 +298,29 @@ uv run pytest
 
 ## CI builds
 
+For a published version, download the installers, portable archives, Blender extension, and checksums from the [latest GitHub Release](https://github.com/mreishman/BlendStead/releases/latest). Python packages are on PyPI: [coordinator](https://pypi.org/project/blendstead-coordinator/), [worker](https://pypi.org/project/blendstead-worker/), [CLI](https://pypi.org/project/blendstead-cli/), [MCP](https://pypi.org/project/blendstead-mcp/), and [core](https://pypi.org/project/blendstead-core/). The `0.10.0` branch is in development; use the published `0.9.0` release for installation.
+
+### TrueNAS SCALE coordinator
+
+On TrueNAS SCALE 24.10 or newer, create a persistent dataset such as `/mnt/POOL/blendstead` (replace `POOL` with your pool name). In **Apps > Discover Apps > ⋮ > Install via YAML**, name the app `blendstead` and use this configuration:
+
+```yaml
+services:
+  coordinator:
+    image: python:3.12-slim
+    restart: unless-stopped
+    init: true
+    command: >
+      sh -c "pip install --no-cache-dir 'blendstead-coordinator==0.9.0'
+      && exec blendstead-coordinator --data-dir /data --no-mdns"
+    ports:
+      - "18420:8420"
+    volumes:
+      - /mnt/POOL/blendstead:/data
+```
+
+Open `http://<truenas-ip>:18420/` after starting the app. In the app shell, run `cat /data/token.txt` to retrieve the dashboard token. Give workers `--coordinator http://<truenas-ip>:18420`; mDNS is disabled in this configuration. The dataset holds the database, token, uploads, results and Blender cache, so keep it when updating the app. This example installs the pinned PyPI package at container startup and therefore requires PyPI access on startup. TrueNAS SCALE 24.04 uses a different Kubernetes-based Apps system; these YAML steps apply to 24.10 and newer.
+
 Open **Actions → BlendStead CI** and select a successful run for the commit you want. The workflow checks pull requests, pushes to `main` and version tags. It also supports manual runs.
 
 | Artifact | Contents |
